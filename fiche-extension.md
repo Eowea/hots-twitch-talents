@@ -112,11 +112,18 @@ heroes of the storm, hots, talents, build, moba, esports, overlay, panel
 
 | Champ | Valeur |
 |---|---|
-| **URL Fetching Domains** | `hots-talents.eowea.workers.dev` |
+| **URL Fetching Domains** | `hots-talents.eowea.workers.dev` **et** `eowea.github.io` |
 | **Image Domains** | `eowea.github.io` |
 
 Rien d'autre. L'extension ne charge aucune police externe et n'appelle aucun
 autre service.
+
+**Depuis la 0.0.2, `eowea.github.io` doit aussi être côté requêtes.**
+L'extension y lit sa table de talents (`hots-twitch-talents/extension/`). Sans
+cette ligne, la politique de contenu de Twitch bloque la lecture : l'extension
+marche quand même, sur sa copie embarquée, mais la console du navigateur de
+l'examinateur affiche une violation de sécurité — mauvaise impression. Forme
+attendue par la console : l'URL complète, `https://eowea.github.io/`.
 
 `eowea.github.io` reste déclaré **côté images** : c'est de là que viennent les
 portraits et les icônes de talents. Ce n'est pas un lien sortant, et la règle
@@ -333,6 +340,22 @@ exactly one thing: publishing this panel to that channel. It grants no access
 to the Twitch account. The extension uses no Required Configuration, so it
 activates normally.
 
+TALENT DATA SOURCE
+
+The talent table (hero and talent names, tiers, icon file names and
+descriptions - JSON data only, never code) is read from
+https://eowea.github.io/hots-twitch-talents/extension/, the GitHub Pages copy
+of the extension's own public repository. This lets a game patch or a data
+correction reach viewers without a new extension version. It is the same
+domain the hero portraits and talent icons have always been loaded from, and
+it is declared in the URL fetching allowlist.
+
+The remote table is only used if it arrives within 2.5 seconds and passes a
+shape check: expected format number, every field the code reads present, and
+image paths still on the declared domain. Otherwise the extension uses the copy
+bundled in this version's files, the one submitted for review. Every value
+from the table is written into the page as plain text, never as HTML.
+
 VIEWER DATA
 
 None. The extension asks for no identity, sets no cookie, writes nothing to
@@ -350,33 +373,22 @@ audience: hero portraits, talent icons and player display names.
 
 CHANGELOG - version 0.0.2
 
-This version answers both points raised in the review of 0.0.1, and one
-further issue found while re-reading the guidelines.
+- Talent data is now read from the extension's GitHub Pages
+  (eowea.github.io, already declared for images and now also for fetching),
+  with the bundled copy as fallback. See TALENT DATA SOURCE above. No other
+  change to the views, permissions or behaviour of version 0.0.1.
+- Xal'atath, released on September 28: two talents had their tiers swapped
+  in our data (Void Adept is tier 1, Toxic Mark tier 7), and two talents are
+  written by the game under internal names unrelated to the names it
+  displays, which are now mapped (OrbitalEruption is Harbinger's
+  Consumption, PummelingStep is Relentless Whispers). Her talent
+  descriptions are updated as well.
+- Abathur: two talents had their tiers swapped (Locust Brood is tier 1,
+  Survival Instincts tier 16).
 
-- 4.5, off-site linking: the "BUILDS SITE" button has been REMOVED from all
-  three views. The extension now contains no link out of Twitch at all. The
-  domain eowea.github.io remains declared as an image domain only - hero
-  portraits and talent icons are loaded from it - and nothing in the
-  extension links to it or points viewers to it.
-- 4.1, required images: a screenshot of the running extension, plus the
-  300x200 and 100x100 discovery images, have been added before this
-  submission rather than after moving to hosted test.
-- 3.4, mobile layout: the panel and mobile views could not scroll, because a
-  rule meant for the video overlay was applied to all three views. With ten
-  players the table is 621 px tall while a panel is 496 px, so the bottom of
-  the second team was cut off and unreachable. Both views now scroll; the
-  overlay still does not, since it is scaled to fit the player.
-- 3.3, mobile load time: the talent descriptions, which are two thirds of the
-  data and are only used by the tooltip, have been moved to a second file that
-  is fetched on the first hover instead of at page load. The initial load drops
-  from 786 KB to 322 KB (201 KB to 72 KB gzipped), which is about 1.2 s at
-  500 Kb/s instead of 3.3 s.
-
-One data correction, unrelated to the review: two Abathur talents had their
-tiers swapped in the source database. Survival Instincts is tier 1 and Locust
-Brood is tier 16, as in the game.
-
-Nothing else changed: same behaviour, same permissions, same domains.
+Measured on the 228 matches played since September 28, 14,608 talents in
+all: the cells the panel could not fill drop from 111 to 0. No other hero
+changes.
 ```
 
 Le mieux reste quand même de **soumettre en étant en direct**, en train de

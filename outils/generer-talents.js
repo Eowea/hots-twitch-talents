@@ -34,12 +34,21 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { knowsHero, HERO_TOKENS } = require('../heroes.js');
 
 const SITE = 'https://eowea.github.io/builds/';
 const LOCAL = path.join(os.homedir(), 'Documents', 'GitHub', 'builds', 'data.js');
 const SORTIE = path.join(__dirname, '..', 'extension', 'talents.json');
 const SORTIE_TEXTES = path.join(__dirname, '..', 'extension', 'descriptions.json');
+
+/* Forme des deux fichiers. Depuis la 0.0.2, l'extension publiée les lit sur
+   GitHub Pages, donc tout commit les met en ligne sur-le-champ. Changer leur
+   forme sans incrémenter ce nombre ferait lire de travers un fichier inconnu
+   par toutes les versions déjà installées ; l'incrémenter les fait retomber
+   proprement sur leur copie embarquée. À garder égal à FORMAT_DONNEES dans
+   extension/overlay.js. */
+const FORMAT = 1;
 
 // Préfixes communs à toutes les images : on ne les stocke pas mille fois.
 const PREFIXE_ICONE = 'assets/heroes/base_spells/';
@@ -126,7 +135,19 @@ async function main() {
     }));
   }
 
+  /* Les descriptions sont rangées par rang de talent : elles ne valent que
+     pour la table écrite dans le même passage. L'empreinte les lie l'une à
+     l'autre — l'extension refuse des descriptions dont l'empreinte diffère de
+     celle de sa table, plutôt que de les décaler d'un talent sur l'autre.
+     Calculée sur le contenu et non sur la date : régénérer des données
+     identiques redonne la même empreinte. */
+  const empreinte = crypto.createHash('sha256')
+    .update(JSON.stringify({ SITE, PREFIXE_ICONE, PREFIXE_PORTRAIT, heros }))
+    .digest('hex').slice(0, 16);
+
   const table = {
+    format: FORMAT,
+    empreinte,
     genereLe: new Date().toISOString().slice(0, 10),
     base: SITE,
     prefixeIcone: PREFIXE_ICONE,
@@ -136,7 +157,7 @@ async function main() {
 
   fs.mkdirSync(path.dirname(SORTIE), { recursive: true });
   fs.writeFileSync(SORTIE, JSON.stringify(table), 'utf8');
-  fs.writeFileSync(SORTIE_TEXTES, JSON.stringify(descriptions), 'utf8');
+  fs.writeFileSync(SORTIE_TEXTES, JSON.stringify({ format: FORMAT, empreinte, heros: descriptions }), 'utf8');
 
   const ko = fs.statSync(SORTIE).size / 1024;
   const koTextes = fs.statSync(SORTIE_TEXTES).size / 1024;

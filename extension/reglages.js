@@ -22,4 +22,12 @@ window.REGLAGES = {
   // Le domaine qui sert les icônes et les portraits, à déclarer lui aussi
   // dans la liste blanche, côté images.
   images: 'https://eowea.github.io/builds/',
+
+  /* La table des talents, publiée par GitHub Pages depuis ce dépôt même :
+     c'est le dossier extension/ tel que le dernier commit l'a laissé. Lue en
+     priorité pour qu'un patch du jeu ou une correction de BUILDS arrive chez
+     les viewers sans repasser par l'examen de Twitch ; la copie embarquée
+     dans l'archive prend le relais si celle-ci manque ou ne convient pas.
+     Ce domaine doit figurer dans la liste blanche des requêtes, comme l'EBS. */
+  donnees: 'https://eowea.github.io/hots-twitch-talents/extension/',
 };

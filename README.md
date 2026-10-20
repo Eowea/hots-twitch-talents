@@ -345,12 +345,55 @@ trouvés à tort, dans l'arbre de Cho.
 Ce qui reste s'affiche en case vide, l'identifiant brut restant lisible dans
 l'infobulle.
 
-La table `extension/talents.json` est un instantané de BUILDS. À régénérer
-après une mise à jour du site :
+### La table vit sur GitHub Pages
+
+Jusqu'à la 0.0.1, `talents.json` et `descriptions.json` voyageaient **dans
+l'archive** : la moindre correction de BUILDS attendait une nouvelle version et
+un examen de Twitch de 5 à 14 jours. Quatre fois en un mois, des données justes
+sont restées bloquées ainsi.
+
+Depuis la 0.0.2, l'extension les lit d'abord sur GitHub Pages, à
+`https://eowea.github.io/hots-twitch-talents/extension/` — le dossier
+`extension/` de ce dépôt tel que le dernier commit l'a laissé. Mettre la table
+à jour, c'est donc :
 
 ```bash
-node outils/generer-talents.js
+node outils/generer-talents.js   # après une modification de BUILDS
+git commit -am "talents" && git push
 ```
+
+En ligne dans les dix minutes, le temps que le cache de GitHub expire, sans
+examen. Ce ne sont que des données ; tout changement de **code** passe toujours
+par une nouvelle version.
+
+**Une table qui pilote l'extension en ligne peut aussi la casser pour tous les
+viewers d'un coup.** D'où trois garde-fous, éprouvés un par un :
+
+| Si la table distante… | l'extension… |
+|---|---|
+| arrive en moins de 2,5 s et a la bonne forme | **la lit** |
+| est lente, absente, ou n'est pas du JSON | lit la **copie embarquée** dans l'archive |
+| a une forme inattendue — champ manquant, format inconnu | lit la copie embarquée |
+| déplace les images hors du domaine déclaré | lit la copie embarquée |
+| vient avec des descriptions d'un autre commit | garde la table, **écarte les descriptions** |
+
+Hors de Twitch — serveur local, page ouverte à la main — l'extension lit
+toujours sa copie embarquée : c'est celle qu'on modifie, alors que la table
+publiée est celle du dernier commit. `?donnees=distantes` force le chemin de
+production pour l'éprouver en local.
+
+Deux règles à ne pas oublier :
+
+- **Les descriptions sont liées à leur table par une empreinte.** Rangées par
+  rang de talent, celles d'un autre commit seraient décalées d'un talent sur
+  l'autre ; `generer-talents.js` écrit la même empreinte dans les deux
+  fichiers, et l'extension refuse des descriptions dont l'empreinte diffère.
+  Toujours régénérer et pousser **les deux fichiers ensemble**.
+- **Changer la forme des fichiers impose d'incrémenter `FORMAT`**, dans
+  `generer-talents.js` et `FORMAT_DONNEES` dans `overlay.js`. Les versions déjà
+  installées refuseront alors la nouvelle table et liront leur copie
+  embarquée, au lieu de lire de travers un fichier qu'elles ne connaissent
+  pas.
 
 ## La vue mobile
 

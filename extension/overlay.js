@@ -53,10 +53,81 @@ let equipeAffichee = 1; // Sur petit lecteur, l'équipe visible.
    LA TABLE DES TALENTS
    ========================================================================= */
 
+/* D'où vient la table.
+
+   Depuis la 0.0.2, la table vit sur GitHub Pages (REGLAGES.donnees), pour
+   qu'une correction de BUILDS ou un patch du jeu arrive chez les viewers en
+   un commit, au lieu d'attendre un examen de Twitch. Ce ne sont que des
+   données — noms, paliers, icônes, descriptions — jamais du code.
+
+   Une table qui pilote une extension en ligne peut aussi la casser pour tout
+   le monde d'un coup. D'où trois garde-fous : un délai court, une
+   vérification de forme avant tout usage, et la copie embarquée dans
+   l'archive, celle que Twitch a examinée, comme repli permanent. */
+
+/* À incrémenter avec FORMAT dans outils/generer-talents.js si la forme des
+   fichiers change : les versions déjà publiées refuseront alors la table
+   distante, et liront leur copie embarquée plutôt qu'un fichier inconnu. */
+const FORMAT_DONNEES = 1;
+
+/* La table distante doit arriver vite : passé ce délai, la copie embarquée
+   sert, et le viewer n'attend pas GitHub. */
+const DELAI_DISTANT = 2500;
+
+/* En production, Twitch sert l'extension depuis <client-id>.ext-twitch.tv.
+   Ailleurs — serveur local, page ouverte à la main — on lit la copie
+   embarquée : c'est celle qu'on est en train de modifier, alors que la table
+   publiée est celle du dernier commit. ?donnees=distantes force le chemin de
+   production, pour l'éprouver hors de Twitch ; Twitch ne passe jamais ce
+   paramètre. */
+const DONNEES_DISTANTES = window.location.hostname.endsWith('.ext-twitch.tv')
+  || new URLSearchParams(window.location.search).get('donnees') === 'distantes';
+
+let sourceDonnees = 'embarquee';
+
+async function lireJson(url, delai) {
+  const arret = new AbortController();
+  const minuterie = delai ? setTimeout(() => arret.abort(), delai) : null;
+  try {
+    const reponse = await fetch(url, { signal: arret.signal });
+    if (!reponse.ok) throw new Error(`${url} : HTTP ${reponse.status}`);
+    return await reponse.json();
+  } finally {
+    if (minuterie) clearTimeout(minuterie);
+  }
+}
+
+/* Tout ce que le code lit dans la table, vérifié avant d'y toucher. Un
+   fichier distant mal formé doit renvoyer à la copie embarquée, pas faire
+   planter le tableau. La base des images est imposée : elle doit rester le
+   domaine déclaré à Twitch pour cette version. */
+function tableValide(t) {
+  if (!t || t.format !== FORMAT_DONNEES || typeof t.empreinte !== 'string') return false;
+  if (t.base !== window.REGLAGES.images) return false;
+  if (typeof t.prefixeIcone !== 'string' || typeof t.prefixePortrait !== 'string') return false;
+  if (!t.heros || typeof t.heros !== 'object') return false;
+  const heros = Object.values(t.heros);
+  return heros.length > 0 && heros.every((h) => (
+    h && h.nom && Array.isArray(h.alias) && Array.isArray(h.talents)
+    && h.talents.every((x) => x && typeof x.en === 'string' && Number.isInteger(x.niveau))
+  ));
+}
+
 async function chargerTable() {
-  const reponse = await fetch('talents.json');
-  if (!reponse.ok) throw new Error(`talents.json : HTTP ${reponse.status}`);
-  table = await reponse.json();
+  let distante = null;
+  if (DONNEES_DISTANTES) {
+    try {
+      distante = await lireJson(window.REGLAGES.donnees + 'talents.json', DELAI_DISTANT);
+      if (!tableValide(distante)) {
+        console.warn('remote talent table rejected: unexpected shape, using the bundled copy');
+        distante = null;
+      }
+    } catch (erreur) {
+      console.warn(`remote talent table unavailable (${erreur.message}): using the bundled copy`);
+    }
+  }
+  table = distante || await lireJson('talents.json');
+  sourceDonnees = distante ? 'distante' : 'embarquee';
 
   /* Le nom propre d'un héros l'emporte sur l'alias d'un autre. « gall » est
      l'identifiant de Gall, et aussi un alias de Cho'Gall : le premier inscrit
@@ -97,12 +168,19 @@ let chargementDescriptions = null;
 function chargerDescriptions() {
   if (chargementDescriptions) return chargementDescriptions;
 
-  chargementDescriptions = fetch('descriptions.json')
-    .then((reponse) => {
-      if (!reponse.ok) throw new Error(`descriptions.json : HTTP ${reponse.status}`);
-      return reponse.json();
+  /* Les descriptions viennent d'où vient la table, et ne valent que pour
+     elle : rangées par rang de talent, celles d'un autre commit seraient
+     décalées d'un talent sur l'autre. L'empreinte le vérifie ; en cas de
+     doute, pas de texte plutôt qu'un texte faux. */
+  const depuis = sourceDonnees === 'distante' ? window.REGLAGES.donnees : '';
+  chargementDescriptions = lireJson(depuis + 'descriptions.json')
+    .then((recu) => {
+      if (!recu || recu.format !== FORMAT_DONNEES || recu.empreinte !== table.empreinte
+        || !recu.heros || typeof recu.heros !== 'object') {
+        throw new Error('descriptions.json does not match the loaded talent table');
+      }
+      descriptions = recu.heros;
     })
-    .then((recu) => { descriptions = recu; })
     /* Une description absente n'est pas une panne : le nom et le palier
        suffisent à lire le tableau. On note, et le tableau continue. */
     .catch((erreur) => { console.warn(erreur.message); });
@@ -153,6 +231,10 @@ const NOMS_INTERNES = {
   JainaFrigidTransmission: 'Ice Blink',
   HanzoPOTG: 'Play of the Game',
   XalatathFrozenMark: 'Cold Feet',
+  /* Confirmés dans les fichiers du jeu (Button/Name du mod de Xal'atath) : le
+     nom interne ne ressemble en rien au nom affiché. */
+  XalatathOrbitalEruption: "Harbinger's Consumption",
+  XalatathPummelingStep: 'Relentless Whispers',
 };
 
 // Mots que Blizzard colle dans ses identifiants sans qu'ils nomment le talent.
