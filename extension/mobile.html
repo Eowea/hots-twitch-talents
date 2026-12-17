@@ -7,13 +7,13 @@
      au cas par cas dans la feuille de style (touch-action). -->
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Talents — Heroes of the Storm</title>
-<link rel="stylesheet" href="overlay.css?v=33">
+<link rel="stylesheet" href="overlay.css?v=35">
 <script src="https://extension-files.twitch.tv/helper/v1/twitch-ext.min.js"></script>
 <!-- Le ?v= force le navigateur à relire ce fichier quand il change : sans
      lui, une adresse d'EBS modifiée reste en cache et l'extension appelle
      l'ancienne, sans autre symptôme qu'un « injoignable ». À incrémenter à
      chaque modification de reglages.js. -->
-<script src="reglages.js?v=33"></script>
+<script src="reglages.js?v=35"></script>
 </head>
 
 <!-- LA VUE MOBILE
@@ -48,6 +48,13 @@
       <span class="titre" data-t="talents">TALENTS</span>
       <span class="carte" id="carte"></span>
     </header>
+    <!-- Le bilan de la soirée du diffuseur, depuis le lancement du lecteur.
+         Caché tant qu'aucune partie n'est terminée ; rempli par overlay.js. -->
+    <div class="session" id="session" hidden>
+      <span class="session-libelle" data-t="session">SESSION</span>
+      <span class="session-score" id="session-score"></span>
+      <span class="session-serie" id="session-serie"></span>
+    </div>
 
     <div class="corps">
       <section class="colonne" data-equipe="1">
@@ -81,7 +88,7 @@
   </div>
 </div>
 
-<script src="langue.js?v=33"></script>
-<script src="overlay.js?v=33"></script>
+<script src="langue.js?v=35"></script>
+<script src="overlay.js?v=35"></script>
 </body>
 </html>

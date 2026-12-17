@@ -222,7 +222,7 @@ function player(game, id) {
   if (!game.joueurs.has(id)) {
     game.joueurs.set(id, {
       joueur: id, equipe: null, battletag: null, heros: null, herosId: null,
-      niveau: 0, talents: [], humain: null, slot: null, toon: null,
+      niveau: 0, talents: [], humain: null, slot: null, toon: null, resultat: null,
     });
   }
   return game.joueurs.get(id);
@@ -285,6 +285,10 @@ function apply(game, events) {
            mort, talents choisis. C'est l'annonce de fin la plus franche qu'il
            fasse, et elle arrive a la seconde ou la partie s'acheve. */
         if (typeof e.nom === 'string' && e.nom.startsWith('EndOfGame')) game.finie = true;
+        // Le récapitulatif des talents dit aussi qui a gagné, joueur par joueur.
+        if (e.nom === 'EndOfGameTalentChoices' && e.chaines && e.chaines['Win/Loss']) {
+          player(game, e.joueur).resultat = e.chaines['Win/Loss'] === 'Win' ? 'victoire' : 'defaite';
+        }
         break; // Le reste du journal ne sert pas au tableau.
     }
   }
@@ -311,6 +315,8 @@ function table(game) {
       heros: p.heros,
       herosId: p.herosId,
       toon: p.toon,
+      humain: p.humain,
+      resultat: p.resultat,
       niveau: p.niveau,
       talents: p.talents.map((t) => t.id),
     })),

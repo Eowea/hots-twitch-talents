@@ -90,8 +90,32 @@ function attachNames(game, battletags) {
    BOUCLE
    ========================================================================= */
 
-function watchGame(onUpdate, { intervalMs = 1000, onError = console.error } = {}) {
-  let current = null; // { path, stream, game, lastSize, battletags }
+/* Les événements qui changent ce que le tableau montre. Leur heure de jeu
+   dit depuis combien de temps le changement a eu lieu : voir MOMENT. */
+const CHANGEMENTS = new Set(['TalentChosen', 'LevelUp', 'HeroBanned', 'PlayerSpawned']);
+
+/* Le jeu n'écrit le fichier de suivi que par blocs de 4 Ko : mesuré sur une
+   partie (captures/sonde.json), un bloc toutes les 2 à 33 secondes, 10 en
+   moyenne. Un talent arrive donc au lecteur avec ce retard-là, qu'on ne peut
+   pas réduire — mais qu'on peut mesurer, pour que l'extension ne l'ajoute pas
+   au retard du flux vidéo.
+
+   Pour ça il faut l'heure réelle du début de partie. Chaque bloc écrit est
+   plein d'événements jusqu'à l'instant de l'écriture : la date du fichier,
+   moins l'heure de jeu de son dernier événement, donne donc le début de la
+   partie, à l'écart près entre ce dernier événement et l'écriture. Ce n'est
+   jamais trop tôt, d'où le minimum sur toutes les écritures vues : il se
+   resserre à chaque bloc. Une estimation trop tardive fait seulement attendre
+   l'extension un peu plus que nécessaire, jamais montrer un talent avant
+   l'image.
+
+   Sauf pendant l'écran de chargement : le jeu y écrit déjà des blocs, tous à
+   l'heure de jeu zéro, alors que l'horloge n'a pas démarré. Mesuré sur une
+   partie (captures/), ils plaçaient le début quatre secondes trop tôt. On ne
+   compte donc que les blocs dont le dernier événement a passé la première
+   seconde de jeu. */
+function watchGame(onUpdate, { intervalMs = 250, onError = console.error } = {}) {
+  let current = null; // { path, stream, game, lastSize, battletags, origine, changement }
 
   const reset = (file) => ({
     path: file.path,
@@ -99,6 +123,8 @@ function watchGame(onUpdate, { intervalMs = 1000, onError = console.error } = {}
     game: tracker.newGame(),
     lastSize: 0,
     battletags: [],
+    origine: Infinity, // Date réelle (ms) de l'heure de jeu zéro.
+    changement: 0, // Heure de jeu (s) du dernier changement visible.
   });
 
   const tick = async () => {
@@ -133,7 +159,16 @@ function watchGame(onUpdate, { intervalMs = 1000, onError = console.error } = {}
 
     tracker.apply(current.game, events);
     attachNames(current.game, current.battletags);
-    onUpdate(tracker.table(current.game), { evenements: events.length, fichier: file.path });
+
+    const dernier = events[events.length - 1].seconde;
+    if (dernier >= 1) current.origine = Math.min(current.origine, file.mtimeMs - dernier * 1000);
+    for (const e of events) if (CHANGEMENTS.has(e.nom)) current.changement = e.seconde;
+
+    onUpdate(tracker.table(current.game), {
+      evenements: events.length,
+      fichier: file.path,
+      moment: { origine: current.origine, changement: current.changement },
+    });
   };
 
   const timer = setInterval(() => { tick().catch(onError); }, intervalMs);
@@ -222,9 +257,9 @@ function comptesDuPC() {
 
 /* Rend 1 ou 2 — l'equipe du diffuseur — ou null si on ne l'a pas reconnu :
    jeu installe ailleurs, compte tout neuf, ou partie observee. */
-function equipeDuDiffuseur(vue) {
+function joueurDuDiffuseur(vue) {
   const presents = new Map();
-  for (const j of vue.joueurs) if (j.toon) presents.set(j.toon, j.equipe);
+  for (const j of vue.joueurs) if (j.toon) presents.set(j.toon, j);
   if (!presents.size) return null;
 
   // Le compte le plus recemment actif qui joue effectivement cette partie.
@@ -232,6 +267,22 @@ function equipeDuDiffuseur(vue) {
     if (presents.has(toon)) return presents.get(toon);
   }
   return null;
+}
+
+function equipeDuDiffuseur(vue) {
+  const moi = joueurDuDiffuseur(vue);
+  return moi ? moi.equipe : null;
+}
+
+/* Le résultat d'une partie pour le bilan de session : seulement une vraie
+   partie, dix humains, menée à son terme. Les parties contre l'IA n'y
+   comptent pas. Rend { toon, victoire } ou null. */
+function resultatDuDiffuseur(vue) {
+  if (!vue.finie || vue.joueurs.length !== 10) return null;
+  if (!vue.joueurs.every((j) => j.humain === true)) return null;
+  const moi = joueurDuDiffuseur(vue);
+  if (!moi || !moi.resultat) return null;
+  return { toon: moi.toon, victoire: moi.resultat === 'victoire' };
 }
 
 /* =========================================================================
@@ -250,8 +301,18 @@ function equipeDuDiffuseur(vue) {
 
 const sansDiscriminant = (tag) => (tag ? String(tag).split('#')[0] : null);
 
-function chargeUtile(vue, carte) {
+/* Clé de la charge que JSON.stringify ignore : le moment du dernier
+   changement voyage avec elle jusqu'au pont, qui en tire l'âge au moment
+   d'envoyer, sans qu'il parte tel quel ni compte dans le dédoublonnage. */
+const MOMENT = Symbol('moment');
+
+/* session : [victoires, défaites, série de victoires en cours], pour le
+   compte qui joue cette partie, depuis le lancement du lecteur. Absente tant
+   qu'aucune partie n'est terminée. */
+function chargeUtile(vue, carte, moment, session) {
   return {
+    ...(moment ? { [MOMENT]: moment } : {}),
+    ...(session ? { s: session } : {}),
     v: 1,
     t: vue.seconde,
     carte: carte || null,
@@ -277,6 +338,9 @@ function chargeUtile(vue, carte) {
 const CHARGE_VIDE = { v: 1, t: 0, carte: null, m: null, bans: [], j: [] };
 
 module.exports = {
+  MOMENT,
+  joueurDuDiffuseur,
+  resultatDuDiffuseur,
   findTrackerFiles,
   watchGame,
   readBattletags,

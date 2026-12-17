@@ -396,8 +396,20 @@ CHANGELOG - version 0.0.2
   thumbnails instead of the 128 to 212 px originals, which display at 24 to
   38 px. A full match drops from 2.5 MB to 0.24 MB of images per viewer.
   Same domain as before; the original is used as a fallback.
-- Fewer redraws: the reader repeats the game state every 10 seconds for
-  viewers who join mid-game. The panel now ignores a message identical to the
+- Faster display: the game writes its tracking file in 4 KB blocks, so a
+  talent reaches the reader several seconds late. The reader now measures
+  that age and sends it; the extension only waits for whatever remains of
+  the stream delay, instead of adding the full stream delay on top. The
+  reader also repeats the game state every 3 seconds instead of 10, so a
+  viewer joining mid-game waits at most 3 seconds, and the extension listens
+  while the talent table is still loading.
+- Session record: a thin line under the header shows the broadcaster's
+  wins and losses since the reader was started (for example "3 W - 2 L",
+  plus the current win streak). Only finished matches with ten human
+  players count, for the account currently playing. Hidden until a match
+  has ended. No new data leaves the broadcaster's PC: three numbers.
+- Fewer redraws: the reader repeats the game state for viewers who join
+  mid-game. The panel now ignores a message identical to the
   previous one instead of rebuilding all 80 images, and a tooltip open on
   mobile stays attached to its talent when the table does change.
 - Visual redesign in the style of the game's own draft screen, no new

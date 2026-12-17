@@ -49,14 +49,16 @@ const DOSSIER = (() => {
 const CONFIG = path.join(DOSSIER, 'pont.config.json');
 
 // Twitch tolère 100 messages par minute et par chaîne. Une partie n'en produit
-// pas le dixième, mais cet intervalle garantit qu'on n'en approchera jamais.
-const INTERVALLE_MIN = 2000;
+// pas le dixième ; une seconde entre deux envois en garantit 60 au plus.
+const INTERVALLE_MIN = 1000;
 
 /* La fonction ne garde aucun historique : un viewer qui ouvre le tableau entre
    deux prises de talents n'aurait donc rien à afficher. On republie le même
-   état toutes les dix secondes pour qu'il n'attende jamais plus longtemps.
-   Six messages par minute au pire : très loin du plafond de Twitch. */
-const RAPPEL = 10000;
+   état toutes les trois secondes pour qu'il n'attende jamais plus longtemps.
+   Dix secondes faisaient trop attendre ceux qui arrivent en cours de partie.
+   Vingt messages par minute au pire, pour une seule chaîne : loin des cent
+   que Twitch tolère, et quelques milliers d'appels au Worker par soirée. */
+const RAPPEL = 3000;
 
 /* Une fois la partie finie, le tableau ne bouge plus mais doit rester
    disponible pour qui ouvre le panneau plus tard. On continue donc de le
@@ -162,7 +164,16 @@ function creerEnvoyeur({ ebs, canal, jeton }) {
     // Rien de visible n'a bougé : on n'envoie que s'il est temps de rappeler.
     if (signature === derniereEmpreinte && !rappel) return;
 
-    const corps = JSON.stringify(charge);
+    /* L'âge du dernier changement, en secondes, au moment où il part. C'est
+       ce que l'extension retranche du retard du flux : un talent arrivé avec
+       dix secondes de retard n'a pas à en attendre encore dix de plus. */
+    const moment = charge[live.MOMENT];
+    const age = moment && Number.isFinite(moment.origine)
+      ? (Date.now() - moment.origine) / 1000 - moment.changement
+      : null;
+    const corps = JSON.stringify(age !== null && age >= 0 && age < 600
+      ? { ...charge, a: Math.round(age * 10) / 10 }
+      : charge);
 
     try {
       const reponse = await fetch(`${ebs}/publier`, {
@@ -209,7 +220,7 @@ function creerEnvoyeur({ ebs, canal, jeton }) {
 
      C'est lui qui porte maintenant l'horloge : il republie l'état courant —
      pas celui qu'on avait envoyé — pour que le chrono du viewer se recale
-     toutes les dix secondes sur celui de la partie. */
+     toutes les trois secondes sur celui de la partie. */
   setInterval(() => {
     if (differe || !dernierEtat) return;
     if (Date.now() - derniere < (dernierEtat.f ? RAPPEL_FINI : RAPPEL)) return;
@@ -220,7 +231,7 @@ function creerEnvoyeur({ ebs, canal, jeton }) {
        rien, de quoi epuiser le quota gratuit a quelques utilisateurs. */
     if (!dernierEtat.j || dernierEtat.j.length === 0) return;
     pousser(dernierEtat, true);
-  }, RAPPEL).unref();
+  }, 1000).unref(); // Vérifié chaque seconde ; RAPPEL décide s'il est temps.
 
   /* On ne pousse jamais plus d'un message toutes les deux secondes ; le
      dernier état reçu entre-temps part à l'échéance. */
@@ -277,8 +288,37 @@ function dernierReplay() {
    SOURCES
    ========================================================================= */
 
+/* Le bilan de session commence au lancement du lecteur, et ne suit qu'un
+   compte à la fois : celui qui joue la partie en cours. Changer de compte en
+   cours de soirée affiche le bilan de l'autre, compté à part. */
+function creerSession() {
+  const parCompte = new Map(); // toon -> [true, false, ...] dans l'ordre
+  const comptees = new Set(); // fichiers de suivi déjà comptés
+
+  return {
+    noter(tableau, fichier) {
+      if (!fichier || comptees.has(fichier)) return;
+      const r = live.resultatDuDiffuseur(tableau);
+      if (!r) return;
+      comptees.add(fichier);
+      if (!parCompte.has(r.toon)) parCompte.set(r.toon, []);
+      parCompte.get(r.toon).push(r.victoire);
+    },
+    bilan(tableau) {
+      const moi = live.joueurDuDiffuseur(tableau);
+      const parties = moi && parCompte.get(moi.toon);
+      if (!parties || !parties.length) return null;
+      const v = parties.filter(Boolean).length;
+      let serie = 0;
+      for (let i = parties.length - 1; i >= 0 && parties[i]; i--) serie++;
+      return [v, parties.length - v, serie];
+    },
+  };
+}
+
 function suivrePartie(envoyer) {
   vue.attente();
+  const session = creerSession();
 
   // On n'annonce la fin que si une partie avait commencé : sinon le lecteur
   // dirait « partie terminée » au premier coup d'œil dans un dossier vide.
@@ -288,7 +328,7 @@ function suivrePartie(envoyer) {
      reste affiche chez les viewers jusqu'a ce que la suivante le remplace. */
   let derniere = null;
 
-  live.watchGame((tableau) => {
+  live.watchGame((tableau, infos) => {
     if (tableau === null) {
       if (!enPartie) return;
       vue.finPartie();
@@ -301,7 +341,8 @@ function suivrePartie(envoyer) {
       return;
     }
 
-    derniere = live.chargeUtile(tableau);
+    session.noter(tableau, infos && infos.fichier);
+    derniere = live.chargeUtile(tableau, null, infos && infos.moment, session.bilan(tableau));
     if (!enPartie && derniere.j.length) enPartie = true;
     envoyer(derniere);
   });

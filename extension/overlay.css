@@ -329,6 +329,31 @@ html[data-vue="overlay"] .separateur { display: none; }
 .carte:empty { display: none; }
 .pousse { flex-grow: 1; }
 
+/* Le bilan de la soirée, en bande sous l'en-tête : victoires en or, défaites
+   en rouge, comme les couleurs de fin de partie du jeu. */
+.session {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 8px 20px;
+  border-bottom: 1px solid rgba(226, 216, 255, 0.12);
+  background: linear-gradient(90deg, rgba(240, 180, 41, 0.1), rgba(240, 180, 41, 0) 55%);
+  font-family: var(--f-titre);
+  font-weight: 700;
+  line-height: 1;
+}
+
+.session[hidden] { display: none; }
+.cadre:not(.partie) .session { display: none; }
+
+.session-libelle { font-size: 12px; letter-spacing: 0.18em; color: var(--nav); }
+.session-score { font-size: 17px; letter-spacing: 0.06em; white-space: nowrap; }
+.session-score .v { color: var(--or-vif); text-shadow: 0 0 10px rgba(240, 180, 41, 0.45); }
+.session-score .d { color: #ff7a96; text-shadow: 0 0 10px rgba(224, 52, 77, 0.4); }
+.session-score .sep { margin: 0 0.3em; color: var(--sourd); }
+.session-serie { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; color: var(--lavande); opacity: 0.7; }
+.session-serie:empty { display: none; }
+
 /* =========================================================================
    LES BANS
 
@@ -739,6 +764,10 @@ body[data-mode="panneau"] {
 
 [data-mode="panneau"] .titre { font-size: 18px; letter-spacing: 0.06em; }
 [data-mode="panneau"] .carte { padding-left: 8px; font-size: 13px; }
+[data-mode="panneau"] .session { gap: 8px; padding: 6px 10px; }
+[data-mode="panneau"] .session-libelle { font-size: 10px; }
+[data-mode="panneau"] .session-score { font-size: 14px; }
+[data-mode="panneau"] .session-serie { font-size: 10px; }
 
 /* Trois bans par equipe dans 318 px : on les resserre, l'infobulle prenant
    le relais pour qui veut lire un nom. */

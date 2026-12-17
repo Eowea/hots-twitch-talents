@@ -157,10 +157,16 @@ Les décisions qui ont tenu :
   vidéo. Le bouton est posé haut plutôt qu'en bas : Twitch dessine ses propres
   contrôles par-dessus les extensions, et un bouton à 22 px du bas est visible
   mais **inerte**.
-- **Il faut retarder l'affichage.** `Twitch.ext.onContext` donne
-  `hlsLatencyBroadcaster` (10-20 s). En overlay le tableau est collé à l'image :
-  sans tampon, un talent apparaîtrait avant que le joueur ne le prenne à
-  l'écran. Le retard est mesuré depuis l'arrivée du message, pas en comparant
+- **Il faut retarder l'affichage, mais pas deux fois.** `Twitch.ext.onContext`
+  donne `hlsLatencyBroadcaster`, le retard du flux. Sans tampon, un talent
+  apparaîtrait avant que le joueur ne le prenne à l'écran. Mais le talent
+  arrive lui-même en retard : le jeu n'écrit son fichier de suivi que par
+  blocs de 4 Ko, toutes les 2 à 33 secondes (10 en moyenne, mesuré dans
+  `captures/sonde.json`). Le lecteur estime donc depuis combien de temps le
+  dernier changement a eu lieu et l'envoie (`a`, en secondes) ; l'extension
+  n'attend que ce qui reste du retard du flux — le plus souvent rien.
+  Avant, elle ajoutait tout le retard du flux par-dessus celui du fichier.
+  L'âge est une durée mesurée sur le PC du diffuseur : on ne compare jamais
   deux horloges.
 - **Les équipes sont nommées par rapport au streamer.** Le lecteur reconnaît
   sa propre équipe en croisant les comptes présents sur le PC avec les
@@ -424,11 +430,13 @@ n'existe pas sans dépendance. Il demande Python et Pillow
 
 ### Le rendu
 
-Le lecteur renvoie l'état toutes les 10 secondes même quand rien n'a bougé,
-pour le viewer qui arrive en cours de partie. Le tableau reconstruisait alors
+Le lecteur renvoie l'état toutes les 3 secondes même quand rien n'a bougé,
+pour le viewer qui arrive en cours de partie (10 secondes jusqu'au 17/12 :
+trop d'attente pour qui arrivait sur le stream ; avec une seule chaîne, ça
+reste à 20 messages par minute au plus, loin des 100 de Twitch). Le tableau reconstruisait alors
 ses quatre-vingts images à chaque message : mesuré, **30 reconstructions en
 15 secondes** sur une partie figée. Il ignore désormais un message identique au
-précédent, chrono mis à part — la même empreinte que le lecteur utilise à
+précédent, chrono et âge mis à part — la même empreinte que le lecteur utilise à
 l'envoi : **0 reconstruction**.
 
 Quand le tableau change vraiment, une infobulle ouverte est raccrochée à la

@@ -473,15 +473,44 @@ function creerLigne(joueur) {
   return ligne;
 }
 
-/* Le lecteur renvoie l'état toutes les 10 s même quand rien n'a bougé, pour le
-   viewer qui arrive en cours de partie ; seul le chrono `t` change alors, et
+/* Le lecteur renvoie l'état toutes les 3 s même quand rien n'a bougé, pour le
+   viewer qui arrive en cours de partie ; seuls le chrono `t` et l'âge `a`
+   changent alors, et
    le tableau ne l'affiche pas. Reconstruire quatre-vingts images pour un
    message identique ne sert à rien — c'était la majorité des rendus d'une
    partie. Même empreinte que pont.js utilise à l'envoi. */
 let dernierRendu = null;
 
+/* Le bilan de session : [victoires, défaites, série de victoires en cours],
+   compté par le lecteur depuis son lancement. Les victoires en or, les
+   défaites en rouge, et la série seulement à partir de deux. */
+function afficherSession(s) {
+  const bande = $('#session');
+  if (!bande) return;
+  const valide = Array.isArray(s) && s.length === 3
+    && s.every((n) => Number.isInteger(n) && n >= 0) && s[0] + s[1] > 0;
+  bande.hidden = !valide;
+  if (!valide) return;
+
+  const [v, d, serie] = s;
+  const morceau = (classe, texte) => {
+    const span = document.createElement('span');
+    span.className = classe;
+    span.textContent = texte;
+    return span;
+  };
+  // « 3 V – 2 D », chaque moitié dans sa couleur, sans écrire de HTML.
+  $('#session-score').replaceChildren(
+    morceau('v', texteDe('sessionVictoires', { n: v })),
+    morceau('sep', '–'),
+    morceau('d', texteDe('sessionDefaites', { n: d })),
+  );
+
+  $('#session-serie').textContent = serie >= 2 ? texteDe('serieVictoires', { n: serie }) : '';
+}
+
 function afficher(etat) {
-  const empreinte = JSON.stringify({ ...etat, t: 0 });
+  const empreinte = JSON.stringify({ ...etat, t: 0, a: 0 });
   if (empreinte === dernierRendu) return;
   dernierRendu = empreinte;
 
@@ -492,6 +521,7 @@ function afficher(etat) {
   /* La carte telle que le jeu du diffuseur la nomme, dans sa langue : c'est
      celle que le viewer a vue sur l'écran de chargement du stream. */
   $('#carte').textContent = etat.carte || '';
+  afficherSession(etat.s);
 
   /* Le jeu montre toujours au joueur sa propre équipe en bleu, à gauche,
      quelle que soit l'équipe 1 ou 2 du fichier. Sans ce réordonnancement, une
@@ -861,15 +891,47 @@ function appliquerEtroit() {
 
 /* =========================================================================
    LE TAMPON DE RETARD
-   On retarde l'affichage du décalage du flux, mesuré depuis l'arrivée du
-   message : comparer des horloges de deux machines serait moins sûr.
+   Le flux vidéo a quelques secondes de retard sur la partie : sans tampon,
+   un talent apparaîtrait dans le tableau avant que le viewer ne le voie pris
+   à l'écran.
+
+   Mais le talent lui-même arrive en retard : le jeu n'écrit son fichier de
+   suivi que par blocs, toutes les dix secondes en moyenne. Le lecteur mesure
+   donc depuis combien de temps le dernier changement a eu lieu (etat.a, en
+   secondes) et on n'attend que ce qui reste du retard du flux — souvent
+   rien. Avant, on attendait le retard du flux en entier, par-dessus celui du
+   fichier : le tableau traînait loin derrière l'image.
+
+   L'âge est une durée mesurée sur le PC du diffuseur, pas une heure : on ne
+   compare jamais deux horloges. Sans lui (test local, ancien lecteur), on
+   retombe sur le retard du flux en entier.
    ========================================================================= */
 
 let retardSecondes = 0;
+let numeroRecu = 0;
+let numeroAffiche = 0;
+
+/* On écoute Twitch dès le départ, sans attendre la table : un message reçu
+   pendant qu'elle se charge est gardé, et affiché dès qu'elle est là. */
+let tablePrete = false;
+let enAttente = null;
 
 function recevoir(etat) {
-  if (retardSecondes <= 0) { afficher(etat); return; }
-  setTimeout(() => afficher(etat), retardSecondes * 1000);
+  const numero = ++numeroRecu;
+  const deja = Number.isFinite(etat.a) && etat.a > 0 ? etat.a : 0;
+  const attente = Math.max(0, retardSecondes - deja);
+
+  /* Un message plus ancien encore en attente ne doit pas repasser par-dessus
+     un plus récent déjà affiché. */
+  const montrer = () => {
+    if (numero < numeroAffiche) return;
+    numeroAffiche = numero;
+    if (tablePrete) afficher(etat);
+    else enAttente = etat;
+  };
+
+  if (attente <= 0) montrer();
+  else setTimeout(montrer, attente * 1000);
 }
 
 /* =========================================================================
@@ -960,7 +1022,16 @@ if (!MODE_PANNEAU) {
   window.addEventListener('resize', ajuster);
 }
 
+/* onAuthorized avant la table : l'abonnement aux messages ne doit pas
+   attendre que la table soit arrivée de GitHub. */
+if (window.Twitch && window.Twitch.ext) {
+  window.Twitch.ext.onAuthorized(() => brancherTwitch());
+}
+
 chargerTable().then(() => {
+  tablePrete = true;
+  if (enAttente) { afficher(enAttente); enAttente = null; }
+
   if (!MODE_PANNEAU) {
     const bascule = document.createElement('button');
     bascule.id = 'bascule';
@@ -975,10 +1046,6 @@ chargerTable().then(() => {
 
   brancherInfobulle();
   ajuster();
-
-  if (window.Twitch && window.Twitch.ext) {
-    window.Twitch.ext.onAuthorized(() => brancherTwitch());
-  }
 
   /* Si onAuthorized ne s'est pas déclenché, c'est qu'on n'est pas dans le
      lecteur : on se rabat alors sur le serveur local, s'il répond. */
