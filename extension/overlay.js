@@ -15,9 +15,14 @@
    ========================================================================= */
 'use strict';
 
-const LARGEUR_LARGE = 1010; // Les deux équipes côte à côte.
-const LARGEUR_ETROITE = 560; // Une seule équipe, sur un petit lecteur.
+const LARGEUR_TABLEAU = 500; // Une colonne, les deux équipes l'une sous l'autre.
 const SEUIL_ETROIT = 0.62; // En deçà, les icônes deviennent illisibles.
+const PART_LARGEUR = 0.42; // Le tableau ne prend jamais plus que cette part de l'image.
+const MARGE_HAUT = 12;
+const MARGE_DROITE = 12;
+// La barre de contrôle de Twitch recouvre le bas du lecteur dès qu'on le
+// survole, ce qu'on fait forcément pour lire le tableau.
+const MARGE_BAS = 56;
 const PALIERS = [1, 4, 7, 10, 13, 16, 20];
 
 const $ = (sel) => document.querySelector(sel);
@@ -330,6 +335,32 @@ function trouverTalent(hero, identifiant, palier) {
 const urlIcone = (fichier) => table.base + table.prefixeIcone + fichier;
 const urlPortrait = (fichier) => table.base + table.prefixePortrait + fichier;
 
+/* Les originaux de BUILDS font 128 px et plus, pour un affichage entre 24 et
+   38 : un viewer téléchargeait 2,3 Mo d'images par partie, trente fois le
+   poids du tableau. Les vignettes, 96 px en WebP, en pèsent 0,24.
+
+   Elles suivent l'arborescence des originaux, sous icones/ et portraits/.
+   L'original reste en secours : une vignette pas encore fabriquée pour un
+   talent tout juste ajouté, ou un navigateur qui ne lit pas le WebP (iPhone
+   avant iOS 14), et l'image s'affiche quand même — plus lourde, c'est tout. */
+const versWebp = (fichier) => fichier.replace(/\.png$/i, '.webp');
+
+function poserImage(img, dossier, fichier, original) {
+  const vignettes = window.REGLAGES && window.REGLAGES.vignettes;
+  if (!vignettes) {
+    img.src = original;
+    return;
+  }
+  img.onerror = () => {
+    img.onerror = null; // un seul repli : si l'original manque aussi, on s'arrête là
+    img.src = original;
+  };
+  img.src = `${vignettes}${dossier}/${versWebp(fichier)}`;
+}
+
+const poserIcone = (img, fichier) => poserImage(img, 'icones', fichier, urlIcone(fichier));
+const poserPortrait = (img, fichier) => poserImage(img, 'portraits', fichier, urlPortrait(fichier));
+
 /* =========================================================================
    RENDU
    ========================================================================= */
@@ -372,7 +403,7 @@ function creerCase(hero, identifiant, palier) {
 
   const img = document.createElement('img');
   img.className = 'case';
-  img.src = urlIcone(talent.icone);
+  poserIcone(img, talent.icone);
   img.alt = enLangue(talent);
   img.tabIndex = 0;
   infoDeLElement.set(img, talent);
@@ -385,7 +416,7 @@ function creerPortrait(hero, classe, banni = false) {
   const img = document.createElement('img');
   img.className = classe;
   img.alt = hero ? enLangue(hero.nom) : '';
-  if (hero && hero.portrait) img.src = urlPortrait(hero.portrait);
+  if (hero && hero.portrait) poserPortrait(img, hero.portrait);
   if (hero) {
     img.tabIndex = 0;
     infoDeLElement.set(img, { hero, banni });
@@ -399,7 +430,13 @@ function creerLigne(joueur) {
   ligne.className = 'ligne';
   ligne.dataset.equipe = joueur.e;
 
-  ligne.append(creerPortrait(hero, 'portrait'));
+  /* Le cadre est un second hexagone, derrière le premier : une bordure ne
+     survit pas à un clip-path, et une image n'a pas de pseudo-élément. Il
+     prend la couleur de l'équipe, comme les portraits du draft. */
+  const cadrePortrait = document.createElement('span');
+  cadrePortrait.className = 'cadre-portrait';
+  cadrePortrait.append(creerPortrait(hero, 'portrait'));
+  ligne.append(cadrePortrait);
 
   const identite = document.createElement('div');
   identite.className = 'identite';
@@ -416,23 +453,45 @@ function creerLigne(joueur) {
   talents.className = 'talents';
   for (let i = 0; i < PALIERS.length; i++) {
     const identifiant = joueur.t[i];
+    /* L'alvéole porte le cadre hexagonal — or aux paliers 10 et 20 — et la
+       case reste dedans, seule visée par l'infobulle. */
+    const alveole = document.createElement('span');
+    alveole.className = 'alveole';
+    alveole.dataset.palier = PALIERS[i];
     if (identifiant) {
       // L'indice donne le palier : les prises arrivent dans l'ordre.
-      talents.append(creerCase(hero, identifiant, PALIERS[i]));
+      alveole.append(creerCase(hero, identifiant, PALIERS[i]));
     } else {
       const vide = document.createElement('div');
       vide.className = 'case';
-      talents.append(vide); // Palier pas encore atteint.
+      alveole.classList.add('a-venir'); // Palier pas encore atteint.
+      alveole.append(vide);
     }
+    talents.append(alveole);
   }
   ligne.append(talents);
   return ligne;
 }
 
+/* Le lecteur renvoie l'état toutes les 10 s même quand rien n'a bougé, pour le
+   viewer qui arrive en cours de partie ; seul le chrono `t` change alors, et
+   le tableau ne l'affiche pas. Reconstruire quatre-vingts images pour un
+   message identique ne sert à rien — c'était la majorité des rendus d'une
+   partie. Même empreinte que pont.js utilise à l'envoi. */
+let dernierRendu = null;
+
 function afficher(etat) {
+  const empreinte = JSON.stringify({ ...etat, t: 0 });
+  if (empreinte === dernierRendu) return;
+  dernierRendu = empreinte;
+
   const enPartie = Boolean(etat && etat.j && etat.j.length);
   cadre.classList.toggle('partie', enPartie);
   if (!enPartie) return;
+
+  /* La carte telle que le jeu du diffuseur la nomme, dans sa langue : c'est
+     celle que le viewer a vue sur l'écran de chargement du stream. */
+  $('#carte').textContent = etat.carte || '';
 
   /* Le jeu montre toujours au joueur sa propre équipe en bleu, à gauche,
      quelle que soit l'équipe 1 ou 2 du fichier. Sans ce réordonnancement, une
@@ -463,7 +522,12 @@ function afficher(etat) {
       cartouche.className = 'niveau-equipe';
       colonne.querySelector('.bandeau').append(cartouche);
     }
-    cartouche.textContent = niveau ? texteDe('niveau', { n: niveau }) : '';
+    /* Le chiffre seul dans son hexagone, comme dans la barre du jeu ; la
+       phrase entière reste pour le survol et les lecteurs d'écran. */
+    cartouche.textContent = niveau ? String(niveau) : '';
+    const libelle = niveau ? texteDe('niveau', { n: niveau }) : '';
+    cartouche.title = libelle;
+    cartouche.setAttribute('aria-label', libelle);
 
     /* Les bans en face de l'équipe qui les a posés, plutôt qu'en tas dans
        l'en-tête : on voit d'un coup d'œil qui a banni quoi. */
@@ -473,7 +537,11 @@ function afficher(etat) {
       if (ban.e !== equipe) continue;
       const hero = trouverHeros(ban.h);
       if (!hero || !hero.portrait) continue;
-      bans.append(creerPortrait(hero, 'ban', true));
+      // Serti dans un hexagone éteint, comme en tête de l'écran de draft.
+      const cadreBan = document.createElement('span');
+      cadreBan.className = 'cadre-ban';
+      cadreBan.append(creerPortrait(hero, 'ban', true));
+      bans.append(cadreBan);
     }
 
     /* Le libellé ne paraît que s'il a quelque chose à annoncer : l'ARAM n'a
@@ -493,6 +561,25 @@ function afficher(etat) {
   }
 
   ajuster();
+  ajusterNoms();
+  reaccrocherInfobulle();
+}
+
+/* Les capitales du draft coûtent de la largeur : « Les Vikings perdus » ne
+   tient pas dans sa plaque. Un nom qui déborde est resserré par paliers,
+   jusqu'à 72 % — en dessous il deviendrait illisible, l'ellipse prend alors
+   le relais et l'infobulle du portrait garde le nom entier. Sans effet tant
+   que le tableau est caché : on recommence à son ouverture. */
+function ajusterNoms() {
+  for (const nom of cadre.querySelectorAll('.identite .heros')) {
+    if (nom.scrollWidth <= nom.clientWidth) continue;
+    nom.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(nom).fontSize);
+    for (const part of [0.9, 0.8, 0.72]) {
+      if (nom.scrollWidth <= nom.clientWidth) break;
+      nom.style.fontSize = `${(base * part).toFixed(1)}px`;
+    }
+  }
 }
 
 
@@ -529,7 +616,7 @@ function remplirInfobulleHeros({ hero, banni }) {
   if (hero.portrait) {
     const portrait = document.createElement('img');
     portrait.className = 'infobulle-portrait';
-    portrait.src = urlPortrait(hero.portrait);
+    poserPortrait(portrait, hero.portrait);
     portrait.alt = '';
     entete.append(portrait);
   }
@@ -572,7 +659,7 @@ function remplirInfobulle(talent) {
   if (talent.icone) {
     const icone = document.createElement('img');
     icone.className = 'infobulle-icone';
-    icone.src = urlIcone(talent.icone);
+    poserIcone(icone, talent.icone);
     icone.alt = '';
     entete.append(icone);
   }
@@ -650,12 +737,40 @@ function cacherInfobulle() {
   if (infobulle) infobulle.hidden = true;
 }
 
+/* Deux éléments montrent-ils la même chose ? Un talent est un objet de la
+   table, partagé d'un rendu à l'autre ; un portrait ou un ban est décrit par
+   un objet neuf à chaque fois, d'où la comparaison champ par champ. */
+function memeContenu(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  if (a.hero) return a.hero === b.hero && a.banni === b.banni;
+  if (a.brut) return a.brut === b.brut;
+  return false;
+}
+
+/* Une vraie mise à jour remplace toutes les cases. Une infobulle ouverte
+   resterait accrochée à une case qui n'existe plus — sous le doigt du viewer,
+   sur mobile, à chaque montée de niveau. On la raccroche à la case qui montre
+   la même chose ; si elle a disparu du tableau, on la ferme. */
+function reaccrocherInfobulle() {
+  if (!infobulle || infobulle.hidden || !caseAffichee || caseAffichee.isConnected) return;
+  const avant = infoDeLElement.get(caseAffichee);
+  const classe = caseAffichee.className;
+  const nouvelle = [...cadre.querySelectorAll('.case, .portrait, .ban')]
+    .find((el) => el.className === classe && memeContenu(infoDeLElement.get(el), avant));
+  if (!nouvelle) {
+    cacherInfobulle();
+    return;
+  }
+  caseAffichee = nouvelle;
+  placerInfobulle(nouvelle);
+}
+
 function brancherInfobulle() {
   /* Un appui n'est pas un survol. Le navigateur fabrique quand même un
      mouseover après le doigt : il rouvrirait l'infobulle que l'appui vient
      de refermer. On coupe donc le chemin souris dès le premier doigt. */
   let tactile = false;
-  let ouverte = null;
 
   const viser = (evenement) => evenement.target.closest('.case, .portrait, .ban');
 
@@ -681,22 +796,21 @@ function brancherInfobulle() {
     if (evenement.pointerType !== 'touch') return;
     tactile = true;
 
+    /* La case ouverte, c'est caseAffichee : raccrochée après chaque mise à
+       jour, elle reste la bonne même quand le tableau a été reconstruit
+       entre les deux appuis. */
     const cible = viser(evenement);
+    const ouverte = infobulle && !infobulle.hidden ? caseAffichee : null;
     if (!cible || cible === ouverte) {
-      ouverte = null;
       cacherInfobulle();
       return;
     }
-    ouverte = cible;
     montrerInfobulle(cible);
   });
 
-  // Le tableau bouge sous le curseur a chaque mise a jour : une infobulle
-  // laissee en place designerait alors la mauvaise case.
-  window.addEventListener('scroll', () => {
-    ouverte = null;
-    cacherInfobulle();
-  }, true);
+  // Faire défiler déplace les cases sous l'infobulle : laissée en place, elle
+  // désignerait la mauvaise.
+  window.addEventListener('scroll', cacherInfobulle, true);
 }
 
 /* =========================================================================
@@ -709,20 +823,25 @@ function brancherInfobulle() {
 function ajuster() {
   if (MODE_PANNEAU) return; // Largeur imposee : rien a calculer.
 
-  const dispoLargeur = document.documentElement.clientWidth - 40;
-  const dispoHauteur = document.documentElement.clientHeight - 40;
-  const etroit = dispoLargeur / LARGEUR_LARGE < SEUIL_ETROIT;
-  const largeur = etroit ? LARGEUR_ETROITE : LARGEUR_LARGE;
-
-  cadre.classList.toggle('etroit', etroit);
-  cadre.style.width = `${largeur}px`;
-  appliquerEtroit();
+  const racine = document.documentElement;
+  const dispoLargeur = Math.min(racine.clientWidth * PART_LARGEUR, racine.clientWidth - MARGE_DROITE * 2);
+  const dispoHauteur = racine.clientHeight - MARGE_HAUT - MARGE_BAS;
+  cadre.style.width = `${LARGEUR_TABLEAU}px`;
 
   // offsetHeight ignore la transformation : on mesure donc la hauteur réelle
-  // du contenu, quelle que soit l'échelle déjà appliquée. Sans ce second
-  // rapport, un lecteur court laisse le bas du tableau hors de l'image.
-  const hauteur = cadre.offsetHeight || 1;
-  const echelle = Math.min(1, dispoLargeur / largeur, dispoHauteur / hauteur);
+  // du contenu, quelle que soit l'échelle déjà appliquée. Les deux équipes
+  // d'abord ; si elles ne tiennent qu'en devenant illisibles, une seule, avec
+  // la bascule pour passer à l'autre.
+  const echelleDe = () => Math.min(1, dispoLargeur / LARGEUR_TABLEAU, dispoHauteur / (cadre.offsetHeight || 1));
+
+  cadre.classList.remove('etroit');
+  appliquerEtroit();
+  let echelle = echelleDe();
+  if (echelle < SEUIL_ETROIT && cadre.classList.contains('partie')) {
+    cadre.classList.add('etroit');
+    appliquerEtroit();
+    echelle = echelleDe();
+  }
   cadre.style.setProperty('--echelle', echelle.toFixed(3));
 }
 
@@ -828,6 +947,7 @@ if (!MODE_PANNEAU) {
     boutonOuvrir.hidden = true;
     boutonOuvrir.setAttribute('aria-expanded', 'true');
     ajuster();
+    ajusterNoms(); // Rendu caché, jamais mesuré : c'est le moment.
   });
 
   $('#fermer').addEventListener('click', () => {

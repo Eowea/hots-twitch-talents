@@ -213,6 +213,7 @@ Les décisions qui ont tenu :
 | `outils/construire.js` | fabrique `build/lecteur.exe`, de bout en bout |
 | `outils/empaqueter.js` | replie les modules du lecteur en un script unique |
 | `outils/generer-talents.js` | reconstruit `extension/talents.json` depuis BUILDS |
+| `outils/generer-vignettes.py` | les vignettes WebP des icônes et portraits, dans `vignettes/` |
 | `privacy.html`, `terms.html` | les pages légales, en français et en anglais |
 | `fiche-extension.md` | tout ce qui se saisit dans la console Twitch |
 | `guide-examen.txt` | le guide remis à l'équipe de vérification |
@@ -358,8 +359,9 @@ Depuis la 0.0.2, l'extension les lit d'abord sur GitHub Pages, à
 à jour, c'est donc :
 
 ```bash
-node outils/generer-talents.js   # après une modification de BUILDS
-git commit -am "talents" && git push
+node outils/generer-talents.js     # après une modification de BUILDS
+python outils/generer-vignettes.py # les images allégées, voir plus bas
+git add -A && git commit -m "talents" && git push
 ```
 
 En ligne dans les dix minutes, le temps que le cache de GitHub expire, sans
@@ -394,6 +396,45 @@ Deux règles à ne pas oublier :
   installées refuseront alors la nouvelle table et liront leur copie
   embarquée, au lieu de lire de travers un fichier qu'elles ne connaissent
   pas.
+
+### Les vignettes
+
+Les icônes de BUILDS font 128 px et les portraits 180×212, pour s'afficher
+entre 24 et 38 px : un viewer téléchargeait **2,5 Mo d'images par partie**,
+trente fois le poids du tableau lui-même. `outils/generer-vignettes.py` en tire
+des vignettes de 96 px en WebP, rangées dans `vignettes/` à la racine du dépôt
+et publiées par GitHub Pages. Mesuré sur une partie réelle, 86 images :
+
+| | une partie, par viewer |
+|---|---|
+| originaux | 2,51 Mo |
+| **vignettes** | **0,24 Mo** |
+
+À l'écran, même sur un téléphone à densité ×3, on ne les distingue pas.
+
+L'extension retombe sur l'original de BUILDS si une vignette manque — talent
+tout juste ajouté, script pas relancé — ou si le navigateur ne lit pas le WebP
+(iPhone avant iOS 14). Oublier le script ne casse donc rien, ça coûte du poids.
+Il ne refait que les vignettes dont l'original a changé, et retire celles que
+la table ne cite plus.
+
+C'est le seul outil du projet qui ne soit pas en Node : l'encodage WebP
+n'existe pas sans dépendance. Il demande Python et Pillow
+(`pip install pillow`), mais rien de lui ne part dans l'extension.
+
+### Le rendu
+
+Le lecteur renvoie l'état toutes les 10 secondes même quand rien n'a bougé,
+pour le viewer qui arrive en cours de partie. Le tableau reconstruisait alors
+ses quatre-vingts images à chaque message : mesuré, **30 reconstructions en
+15 secondes** sur une partie figée. Il ignore désormais un message identique au
+précédent, chrono mis à part — la même empreinte que le lecteur utilise à
+l'envoi : **0 reconstruction**.
+
+Quand le tableau change vraiment, une infobulle ouverte est raccrochée à la
+case qui montre le même talent ; si cette case a disparu, elle se ferme. Sans
+ça, sur mobile, l'infobulle restait accrochée à une case remplacée sous le
+doigt du viewer.
 
 ## La vue mobile
 

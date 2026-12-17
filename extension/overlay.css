@@ -1,32 +1,76 @@
 /* =========================================================================
-   OVERLAY TALENTS — habillage
+   OVERLAY TALENTS — habillage Nexus
 
-   Les couleurs et les formes viennent de EOWEA BUILDS : le fond profond, l'or,
-   les hexagones des icônes. Les deux couleurs d'équipe sont en plus, calées
-   sur la même clarté pour ne pas écraser l'or.
+   Le langage visuel du site de figurines d'Eowea, lui-même tiré de EOWEA
+   BUILDS : violet nuit, liserés lavande, accents or, titres condensés en
+   capitales, cadres hexagonaux qui s'allument au survol, et une lueur de
+   nébuleuse en fond — l'écran de collection du Nexus.
 
-   La police : Twitch sert l'extension sous une politique de contenu stricte et
-   bloque les polices externes. On reste donc sur une pile système condensée ;
-   embarquer Rajdhani (licence libre) dans l'archive reste possible plus tard.
+   La police : Twitch n'accepte que les polices embarquées dans l'archive (ou
+   Google Fonts). Rajdhani y est, sous licence SIL OFL (OFL-rajdhani.txt, à
+   garder à côté). Metronic, celle de BUILDS, appartient à Blizzard et ne se
+   redistribue pas. Seul le jeu latin est embarqué : 31 Ko pour deux graisses.
    ========================================================================= */
 
+@font-face {
+  font-family: 'Rajdhani';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('rajdhani-600.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
+@font-face {
+  font-family: 'Rajdhani';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('rajdhani-700.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212;
+}
+
 :root {
+  /* La nuit du Nexus, du plus profond au plus clair. */
+  --nuit: #0d0a26;
+  --nuit-1: #131238;
+  --nuit-2: #191642;
+  --nuit-3: #29245e;
   --profond: rgba(13, 10, 38, 0.94);
+
   --or: #f0b429;
   --or-vif: #ffd873;
   --or-filet: rgba(240, 180, 41, 0.28);
+  --or-lueur: rgba(240, 180, 41, 0.35);
+
+  --lavande: #e2d8ff;
+  --lavande-filet: rgba(226, 216, 255, 0.35);
+  --lavande-vif: rgba(226, 216, 255, 0.8);
+  --lavande-lueur: rgba(226, 216, 255, 0.25);
+  --nav: #8fa3ff;
+  --cadre: #5d50c4;
+  --cadre-vif: #a99cff;
+
   --texte: #e0e6ed;
   --attenue: #9aa5b5;
-  --sourd: #5c7a9a;
+  --sourd: #6f7fb0;
   --equipe-1: #5b8dd9;
-  --equipe-2: #d9645b;
+  --equipe-2: #e0344d;
   --hex: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+
+  --f-titre: 'Rajdhani', 'Segoe UI Semibold', 'Arial Narrow', sans-serif;
+  --f-texte: 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  /* Épaisseur des cadres hexagonaux, autour des icônes et des portraits. */
+  --bord: 2px;
 
   /* Dimensions de référence du tableau. Le script les met à l'échelle du
      lecteur, qui va du plein écran à une petite fenêtre. */
   --icone: 34px;
-  --portrait: 28px;
-  --nom: 158px;
+  --portrait: 38px;
+  /* La ligne doit tenir dans sa demi-colonne de 460,5 px : (1010 - 2x18 de
+     marge - 2x26 autour du séparateur - 1) / 2. 38 + 8 + 128 + 8 + 274 = 456. */
+  --nom: 128px;
 }
 
 * { box-sizing: border-box; }
@@ -34,7 +78,7 @@
 html, body {
   margin: 0;
   background: transparent; /* L'extension ne doit rien masquer par défaut. */
-  font-family: 'Segoe UI Semibold', 'Segoe UI', 'Roboto Condensed', system-ui, sans-serif;
+  font-family: var(--f-texte);
   color: var(--texte);
 }
 
@@ -81,31 +125,98 @@ body:not([data-mode="panneau"]) .cadre { pointer-events: auto; }
   align-items: center;
   gap: 10px;
   min-height: 44px; /* Cible tactile. */
-  padding: 9px 15px;
-  background: rgba(13, 10, 38, 0.88);
-  border: 1px solid rgba(240, 180, 41, 0.45);
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
-  color: var(--or);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  padding: 6px 17px 6px 9px;
+  background: none;
+  border: 0;
+  isolation: isolate;
+  font-family: var(--f-titre);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 0.15s, color 0.15s;
+  /* L'ombre se pose sur le bouton entier et non sur la plaque : un filtre
+     posé sur un élément découpé serait découpé avec lui. */
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.7));
+  transition: filter 0.2s, transform 0.2s;
 }
 
-.pastille:hover, .pastille:focus-visible { border-color: var(--or); color: var(--or-vif); }
+/* Une plaque du Nexus aux coins taillés, comme les boutons du jeu : un liseré
+   lavande en dégradé (::before), et dedans la nuit étoilée du tableau
+   (::after), qui annonce ce qu'on va ouvrir. */
+.pastille::before,
+.pastille::after {
+  content: '';
+  position: absolute;
+  clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+  transition: background 0.2s, opacity 0.2s;
+}
+
+.pastille::before {
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(135deg, #d9d1ff, #7d70e0 30%, #322b78 62%, #9d90f0);
+}
+
+.pastille::after {
+  inset: 1.5px;
+  z-index: -1;
+  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+  background:
+    radial-gradient(1px 1px at 72% 26%, rgba(255, 255, 255, 0.55), transparent 60%),
+    radial-gradient(1px 1px at 90% 70%, rgba(226, 216, 255, 0.45), transparent 60%),
+    radial-gradient(ellipse 80% 90% at 18% 50%, rgba(240, 180, 41, 0.16), transparent 70%),
+    radial-gradient(ellipse 90% 120% at 50% -30%, rgba(120, 70, 220, 0.45), transparent 70%),
+    linear-gradient(180deg, #221d58, #0f0c2c);
+}
+
+.pastille:hover, .pastille:focus-visible {
+  outline: none;
+  transform: translateY(-1px);
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 10px rgba(240, 180, 41, 0.35));
+}
+
+/* Au survol, le liseré passe à l'or : l'appel à cliquer, sans clignoter. */
+.pastille:hover::before, .pastille:focus-visible::before {
+  background: linear-gradient(135deg, #fff1c2, var(--or-vif) 30%, #9a6a10 62%, var(--or));
+}
 
 /* Sans cette règle, le display:flex ci-dessus l'emporte sur l'attribut hidden
    et le bouton reste visible sous le tableau ouvert. */
 .pastille[hidden] { display: none; }
 
+/* L'emblème : une alvéole de talent sertie d'or, une gemme qui luit au centre. */
 .pastille-hex {
-  width: 17px;
-  height: 17px;
+  position: relative;
+  flex-shrink: 0;
+  width: 26px;
+  height: 30px;
   clip-path: var(--hex);
-  background: currentColor;
+  background: linear-gradient(160deg, #fff1c2, var(--or) 45%, #7a520c);
+}
+
+.pastille-hex::after {
+  content: '';
+  position: absolute;
+  inset: 2.5px;
+  clip-path: var(--hex);
+  background:
+    radial-gradient(circle at 50% 50%, #fff8de 0 1.5px, rgba(255, 216, 115, 0.95) 3px, rgba(240, 180, 41, 0.35) 6px, transparent 9px),
+    linear-gradient(180deg, #2b2470, #110e33);
+  transition: filter 0.2s;
+}
+
+.pastille:hover .pastille-hex::after,
+.pastille:focus-visible .pastille-hex::after { filter: brightness(1.35); }
+
+/* Le mot en lettres d'or, comme le titre du tableau. */
+.pastille-texte {
+  padding-top: 2px; /* Rajdhani porte ses capitales un peu haut. */
+  background: linear-gradient(180deg, #fff, var(--or-vif) 45%, var(--or));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 /* =========================================================================
@@ -133,6 +244,19 @@ html[data-vue="overlay"] body {
   justify-content: center;
 }
 
+/* Sur le stream, le tableau se range à droite, en colonne : les deux équipes
+   l'une sous l'autre, comme dans le panneau. Il laisse ainsi le jeu visible
+   au lieu de le recouvrir d'un bord à l'autre. */
+html[data-vue="overlay"] .tableau {
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 12px 12px 0 0; /* MARGE_HAUT et MARGE_DROITE d'overlay.js. */
+}
+
+html[data-vue="overlay"] .cadre { transform-origin: top right; }
+html[data-vue="overlay"] .corps { flex-direction: column; gap: 14px; }
+html[data-vue="overlay"] .separateur { display: none; }
+
 .tableau[hidden] { display: none; }
 
 .cadre {
@@ -140,10 +264,20 @@ html[data-vue="overlay"] body {
   transform: scale(var(--echelle, 1));
   transform-origin: center center;
   width: 1010px;
-  background: var(--profond);
-  border: 1px solid var(--or-filet);
-  border-radius: 8px;
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
+  /* Un panneau du Nexus : nuit en dégradé, lueur violette de nébuleuse venue
+     du haut, liseré lavande, reflet d'un pixel sous l'arête. */
+  background:
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.5), transparent 60%),
+    radial-gradient(1px 1px at 68% 12%, rgba(255, 255, 255, 0.4), transparent 60%),
+    radial-gradient(1px 1px at 34% 70%, rgba(255, 255, 255, 0.3), transparent 60%),
+    radial-gradient(1.5px 1.5px at 86% 48%, rgba(226, 216, 255, 0.5), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 50% -12%, rgba(120, 70, 220, 0.3), transparent 65%),
+    radial-gradient(ellipse 50% 40% at 100% 105%, rgba(240, 180, 41, 0.06), transparent 60%),
+    linear-gradient(180deg, rgba(25, 22, 66, 0.97), rgba(13, 10, 38, 0.98));
+  background-size: 230px 230px, 310px 310px, 270px 270px, 390px 390px, auto, auto, auto;
+  border: 1px solid var(--lavande-filet);
+  border-radius: 4px;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   overflow: hidden;
 }
 
@@ -151,12 +285,48 @@ html[data-vue="overlay"] body {
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 14px 20px;
-  border-bottom: 1px solid rgba(240, 180, 41, 0.2);
-  background: linear-gradient(180deg, rgba(240, 180, 41, 0.07), transparent);
+  padding: 12px 20px;
+  border-bottom: 1px solid rgba(226, 216, 255, 0.16);
+  background: linear-gradient(180deg, rgba(19, 18, 56, 0.9), rgba(13, 10, 38, 0.4));
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
 }
 
-.titre { font-size: 18px; font-weight: 700; color: var(--or); letter-spacing: 0.1em; }
+/* Le titre en lettres d'or, comme le nom du site de figurines. */
+.titre {
+  flex-shrink: 0;
+  font-family: var(--f-titre);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--or);
+  background: linear-gradient(180deg, #fff, var(--or-vif) 45%, var(--or));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 8px rgba(248, 183, 0, 0.3));
+}
+
+/* La carte, à côté du titre : de quoi situer le tableau sans quitter la vidéo
+   des yeux. Elle cède sa place la première quand la largeur manque. */
+.carte {
+  min-width: 0;
+  padding-left: 16px;
+  border-left: 1px solid rgba(143, 163, 255, 0.35);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--f-titre);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #e6ecff;
+  text-shadow: 0 0 10px rgba(143, 163, 255, 0.75);
+}
+
+.carte:empty { display: none; }
 .pousse { flex-grow: 1; }
 
 /* =========================================================================
@@ -167,44 +337,65 @@ html[data-vue="overlay"] body {
    ========================================================================= */
 
 .bans-libelle {
-  font-size: 11px;
+  font-family: var(--f-titre);
+  font-size: 13px;
+  font-weight: 700;
   color: var(--sourd);
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .bans { display: flex; gap: 4px; align-self: center; }
 
-.ban {
-  width: 22px;
-  height: 26px;
-  border-radius: 3px;
-  /* Assez éteint pour qu'on ne confonde pas un banni avec un joué, assez
-     clair pour qu'on reconnaisse le héros — c'est tout l'intérêt. */
-  filter: grayscale(0.45) brightness(0.82);
-  border: 1px solid rgba(217, 100, 91, 0.55);
+.cadre-ban {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 28px;
+  clip-path: var(--hex);
+  background: linear-gradient(160deg, #cfcae8, #5c5792);
+  opacity: 0.9;
 }
 
-.ban:hover, .ban:focus-visible { filter: none; border-color: var(--or); }
+.ban {
+  width: calc(100% - 3px);
+  height: calc(100% - 3px);
+  object-fit: cover;
+  clip-path: var(--hex);
+  /* Assez éteint pour qu'on ne confonde pas un banni avec un joué, assez
+     clair pour qu'on reconnaisse le héros — c'est tout l'intérêt. */
+  filter: grayscale(0.55) brightness(0.85);
+  transition: filter 0.2s;
+}
+
+.ban:hover, .ban:focus-visible { filter: none; outline: none; }
 
 .fermer {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   margin-left: 8px;
-  background: transparent;
-  border: 1px solid rgba(226, 216, 255, 0.22);
-  border-radius: 4px;
-  color: var(--attenue);
+  background: rgba(226, 216, 255, 0.05);
+  border: 1px solid var(--lavande-filet);
+  border-radius: 2px;
+  color: var(--lavande);
   font: inherit;
-  font-size: 17px;
+  font-size: 18px;
   line-height: 1;
   cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, color 0.2s;
 }
 
-.fermer:hover, .fermer:focus-visible { border-color: var(--or); color: var(--or-vif); }
+.fermer:hover, .fermer:focus-visible {
+  border-color: var(--lavande-vif);
+  box-shadow: 0 0 12px var(--lavande-lueur);
+  color: #fff;
+  outline: none;
+}
 
 /* =========================================================================
    LES DEUX COLONNES
@@ -212,7 +403,7 @@ html[data-vue="overlay"] body {
 
 .corps { display: flex; gap: 26px; padding: 14px 18px 18px; }
 .colonne { display: flex; flex-direction: column; gap: 10px; flex: 1 1 0; min-width: 0; }
-.separateur { width: 1px; background: rgba(226, 216, 255, 0.1); }
+.separateur { width: 1px; background: linear-gradient(180deg, transparent, rgba(226, 216, 255, 0.22), transparent); }
 
 /* Centre plutot que baseline : le bandeau porte desormais des portraits. */
 .bandeau { display: flex; align-items: center; gap: 9px; }
@@ -222,17 +413,21 @@ html[data-vue="overlay"] body {
 
 .bandeau h2 {
   margin: 0;
-  font-size: 13px;
+  font-family: var(--f-titre);
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  line-height: 1;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow: 0 0 12px currentColor;
 }
 
-.marque { width: 3px; height: 15px; }
+.marque { width: 3px; height: 18px; box-shadow: 0 0 8px currentColor; }
 
-.colonne[data-equipe="1"] .marque { background: var(--equipe-1); }
-.colonne[data-equipe="1"] h2 { color: var(--equipe-1); }
-.colonne[data-equipe="2"] .marque { background: var(--equipe-2); }
-.colonne[data-equipe="2"] h2 { color: var(--equipe-2); }
+.colonne[data-equipe="1"] .marque { background: var(--equipe-1); color: var(--equipe-1); }
+.colonne[data-equipe="1"] h2 { color: #8db4ff; }
+.colonne[data-equipe="2"] .marque { background: var(--equipe-2); color: var(--equipe-2); }
+.colonne[data-equipe="2"] h2 { color: #ff7a96; }
 
 /* Les niveaux de palier, en tête des colonnes d'icônes. */
 .paliers {
@@ -242,39 +437,121 @@ html[data-vue="overlay"] body {
 }
 
 .paliers span {
+  flex-shrink: 0;
   width: var(--icone);
   text-align: center;
-  font-size: 12px;
-  color: var(--sourd);
-  letter-spacing: 0.08em;
+  font-family: var(--f-titre);
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(143, 163, 255, 0.7);
+  letter-spacing: 0.04em;
 }
 
-.lignes { display: flex; flex-direction: column; gap: 6px; }
+/* Les paliers 10 et 20, l'héroïque et le talent ultime : les deux tournants
+   d'une partie, repérables d'un coup d'œil. */
+.paliers span:nth-child(4),
+.paliers span:nth-child(7) { color: var(--or-vif); text-shadow: 0 0 8px var(--or-lueur); }
 
-.ligne { display: flex; align-items: center; gap: 8px; }
+.lignes { display: flex; flex-direction: column; gap: 4px; }
 
-.ligne .portrait {
+/* Une bande par ligne : l'œil suit le joueur jusqu'à son septième talent sans
+   glisser sur la ligne voisine. Les marges négatives l'étendent dans le
+   retrait du corps, sans rien prendre au budget de largeur — ni décaler les
+   numéros de paliers, calés sur la même géométrie.
+
+   Chaque ligne est un emplacement du Nexus : une plaque de nuit à liseré, qui
+   s'allume en lavande au survol. Marge -8 = remplissage 7 + liseré 1. */
+.ligne {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -8px;
+  padding: 3px 7px;
+  border: 1px solid rgba(226, 216, 255, 0.07);
+  border-radius: 2px;
+  background: linear-gradient(90deg, rgba(41, 36, 94, 0.55), rgba(25, 22, 66, 0.25));
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+@media (hover: hover) {
+  .ligne:hover { border-color: var(--lavande-filet); box-shadow: 0 0 12px rgba(226, 216, 255, 0.12); }
+}
+
+/* Le portrait est l'élément qui dit qui joue : il ne doit pas être plus petit
+   que les icônes. Il est serti dans un hexagone aux couleurs de l'équipe,
+   comme sur l'écran de draft. */
+.cadre-portrait {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
   width: var(--portrait);
   height: calc(var(--portrait) * 141 / 120);
-  border-radius: 4px;
-  background: rgba(226, 216, 255, 0.08);
-  object-fit: cover;
+  clip-path: var(--hex);
+  background: linear-gradient(180deg, var(--cadre-vif), var(--cadre));
 }
 
-.identite { width: var(--nom); overflow: hidden; }
+.colonne[data-equipe="1"] .cadre-portrait { background: linear-gradient(160deg, #f3f0ff, #a29cce 45%, #4a4580); }
+.colonne[data-equipe="2"] .cadre-portrait { background: linear-gradient(160deg, #ffb3c0, #e8334f 45%, #6e0f1f); }
+
+.ligne .portrait {
+  width: calc(100% - 2 * var(--bord));
+  height: calc(100% - 2 * var(--bord));
+  object-fit: cover;
+  clip-path: var(--hex);
+  background: var(--nuit-2);
+}
+
+/* Héros inconnu de la table : un hexagone vide plutôt qu'un trou. */
+.ligne .portrait:not([src]) { background: var(--nuit-3); }
+
+/* Le bandeau du nom, comme sous les portraits du draft : une plaque droite,
+   barrée à gauche de la couleur de l'équipe. Dessinée en pseudo-élément
+   derrière le texte. */
+.identite {
+  position: relative;
+  isolation: isolate;
+  flex-shrink: 0;
+  width: var(--nom);
+  padding: 2px 6px 3px 12px;
+  overflow: hidden;
+}
+
+.identite::before {
+  content: '';
+  position: absolute;
+  inset: 0 6px 0 4px;
+  z-index: -1;
+  border-left: 3px solid;
+  background: linear-gradient(90deg, rgba(190, 176, 255, 0.2), rgba(190, 176, 255, 0.03) 85%);
+}
+
+.colonne[data-equipe="1"] .identite::before { border-color: var(--equipe-1); }
+.colonne[data-equipe="2"] .identite::before {
+  border-color: var(--equipe-2);
+  background: linear-gradient(90deg, rgba(255, 90, 120, 0.2), rgba(255, 90, 120, 0.03) 85%);
+}
 
 .identite .heros {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--texte);
+  font-family: var(--f-titre);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #fff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  /* Les accents des capitales (GRISETÊTE, ORPHÉA) dépassent la ligne : sans
+     cette marge, overflow: hidden les rabote dès que le tableau est réduit. */
+  padding-top: 0.25em;
+  margin-top: -0.25em;
 }
 
 .identite .tag {
   font-size: 12px;
-  color: var(--sourd);
+  color: var(--lavande);
+  opacity: 0.75;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -282,27 +559,60 @@ html[data-vue="overlay"] body {
 
 /* Le niveau est commun a l'equipe : il vit dans le bandeau, pas sur chaque
    ligne. La colonne ainsi liberee profite aux noms de heros. */
+/* Le niveau dans un hexagone aux couleurs de l'équipe, comme dans la barre du
+   jeu : c'est le chiffre qu'on vient comparer d'une équipe à l'autre. */
 .niveau-equipe {
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 32px;
+  padding-top: 1px;
+  clip-path: var(--hex);
+  font-family: var(--f-titre);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
-  color: var(--attenue);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
 }
 
-.colonne[data-equipe="1"] .niveau-equipe { color: var(--equipe-1); }
-.colonne[data-equipe="2"] .niveau-equipe { color: var(--equipe-2); }
+.niveau-equipe:empty { display: none; }
+
+.colonne[data-equipe="1"] .niveau-equipe { background: linear-gradient(180deg, #7fadff, #2f5cb5); }
+.colonne[data-equipe="2"] .niveau-equipe { background: linear-gradient(180deg, #ff9a90, #a8392f); }
 
 .talents { display: flex; gap: 6px; }
 
-.talents .case {
+/* L'alvéole : un hexagone de cadre, violet, et la case dedans, un hexagone
+   plus petit de deux fois l'épaisseur du bord. Or aux paliers 10 et 20, les
+   deux tournants de la partie ; éteinte tant que le palier n'est pas atteint. */
+.talents .alveole {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
   width: var(--icone);
   height: var(--icone);
   clip-path: var(--hex);
-  background: rgba(226, 216, 255, 0.05);
+  background: linear-gradient(180deg, var(--cadre-vif), var(--cadre));
+  transition: filter 0.15s, transform 0.15s;
 }
 
-.talents img.case { background: none; object-fit: cover; }
+.talents .alveole[data-palier="10"],
+.talents .alveole[data-palier="20"] { background: linear-gradient(180deg, var(--or-vif), #a67c00); }
+
+.talents .alveole.a-venir,
+.talents .alveole.a-venir[data-palier] { background: rgba(93, 80, 196, 0.28); }
+
+.talents .case {
+  width: calc(100% - 2 * var(--bord));
+  height: calc(100% - 2 * var(--bord));
+  clip-path: var(--hex);
+  background: var(--nuit);
+}
+
+.talents img.case { object-fit: cover; }
 
 /* Un talent connu mais sans image dans BUILDS : ses initiales, pour qu'on ne
    le confonde pas avec un palier que le joueur n'a pas encore atteint. */
@@ -310,9 +620,10 @@ html[data-vue="overlay"] body {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(240, 180, 41, 0.14);
-  color: var(--or);
-  font-size: calc(var(--icone) * 0.38);
+  background: var(--nuit-3);
+  color: var(--or-vif);
+  font-family: var(--f-titre);
+  font-size: calc(var(--icone) * 0.4);
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -325,8 +636,11 @@ html[data-vue="overlay"] body {
   margin: 0;
   padding: 30px 20px 34px;
   text-align: center;
-  font-size: 15px;
-  color: var(--sourd);
+  font-family: var(--f-titre);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--nav);
 }
 
 .cadre.partie .attente { display: none; }
@@ -347,12 +661,15 @@ html[data-vue="overlay"] body {
   padding: 8px;
   width: calc(100% - 36px);
   min-height: 44px;
-  background: rgba(226, 216, 255, 0.06);
-  border: 1px solid rgba(226, 216, 255, 0.2);
-  border-radius: 6px;
-  color: var(--texte);
-  font: inherit;
-  font-size: 14px;
+  background: rgba(226, 216, 255, 0.05);
+  border: 1px solid var(--lavande-filet);
+  border-radius: 2px;
+  color: #fff;
+  font-family: var(--f-titre);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 
@@ -387,22 +704,29 @@ html[data-vue="overlay"] body {
    A 318 px on retombe exactement sur les 24 px d'avant ; a 390 px, la
    largeur d'un telephone courant, les icones passent a 33. */
 [data-mode="panneau"] {
-  --portrait: clamp(18px, 5vw, 26px);
+  --marge: 10px;
+  --portrait: clamp(22px, 6.4vw, 32px);
   --nom: clamp(92px, 26vw, 140px);
-  --icone: min(38px, calc((100vw - 40px - var(--portrait) - var(--nom)) / 7));
+  /* 20 px fixes : 8 pour les deux espaces de la ligne, 12 pour les six entre
+     icônes. Le reste, moins les deux marges, se partage entre les paliers. */
+  --icone: min(38px, calc((100vw - 2 * var(--marge) - 20px - var(--portrait) - var(--nom)) / 7));
 }
 
 [data-mode="panneau"] body,
 body[data-mode="panneau"] {
-  background: var(--profond);
+  background:
+    radial-gradient(ellipse 90% 40% at 50% -5%, rgba(120, 70, 220, 0.28), transparent 70%),
+    var(--nuit);
   min-height: 100vh;
 }
 
 [data-mode="panneau"] .tableau { position: static; display: block; }
 
 [data-mode="panneau"] .cadre {
+  --bord: 1.5px;
   width: 100%;
   transform: none; /* La largeur est imposée par Twitch, pas mise à l'échelle. */
+  background: transparent;
   border: none;
   border-radius: 0;
   box-shadow: none;
@@ -413,32 +737,33 @@ body[data-mode="panneau"] {
   padding: 9px 10px;
 }
 
-[data-mode="panneau"] .titre { font-size: 14px; letter-spacing: 0.08em; }
+[data-mode="panneau"] .titre { font-size: 18px; letter-spacing: 0.06em; }
+[data-mode="panneau"] .carte { padding-left: 8px; font-size: 13px; }
 
 /* Trois bans par equipe dans 318 px : on les resserre, l'infobulle prenant
    le relais pour qui veut lire un nom. */
-[data-mode="panneau"] .bans-libelle { font-size: 9px; letter-spacing: 0.05em; }
+[data-mode="panneau"] .bans-libelle { font-size: 11px; letter-spacing: 0.06em; }
 [data-mode="panneau"] .bans { gap: 3px; }
-[data-mode="panneau"] .ban { width: 16px; height: 19px; }
+[data-mode="panneau"] .cadre-ban { width: 17px; height: 20px; }
 
 [data-mode="panneau"] .corps {
   flex-direction: column;
   gap: 12px;
-  padding: 10px 10px 12px;
+  padding: var(--marge) var(--marge) 12px;
 }
 
 [data-mode="panneau"] .separateur { display: none; }
-[data-mode="panneau"] .colonne { gap: 7px; }
-[data-mode="panneau"] .bandeau h2 { font-size: 11px; letter-spacing: 0.1em; }
+[data-mode="panneau"] .colonne { gap: 5px; }
+[data-mode="panneau"] .bandeau h2 { font-size: 14px; letter-spacing: 0.08em; }
 
 [data-mode="panneau"] .paliers {
   gap: 2px;
   padding-left: calc(var(--portrait) + var(--nom) + 8px);
 }
 
-[data-mode="panneau"] .paliers span { font-size: 10px; }
-[data-mode="panneau"] .lignes { gap: 4px; }
-[data-mode="panneau"] .ligne { gap: 4px; }
+[data-mode="panneau"] .paliers span { font-size: 12px; }
+[data-mode="panneau"] .lignes { gap: 2px; }
+[data-mode="panneau"] .ligne { gap: 4px; margin: 0 -5px; padding: 0 4px; }
 [data-mode="panneau"] .talents { gap: 2px; }
 
 /* Le pseudo ne tient pas : on ne garde que le héros, qui est l'information
@@ -447,10 +772,12 @@ body[data-mode="panneau"] {
    panneau : il passe donc sous le nom du héros, sur sa propre ligne, ce qui
    coûte de la hauteur plutôt que de la largeur. */
 [data-mode="panneau"] .identite .tag { font-size: 9px; line-height: 1.2; }
-[data-mode="panneau"] .identite .heros { font-size: 12px; }
+[data-mode="panneau"] .identite { padding: 0 4px 0 9px; }
+[data-mode="panneau"] .identite::before { inset: 0 4px 0 3px; border-left-width: 2px; }
+[data-mode="panneau"] .identite .heros { font-size: 13px; }
 
-[data-mode="panneau"] .niveau-equipe { font-size: 11px; }
-[data-mode="panneau"] .attente { padding: 24px 12px; font-size: 13px; }
+[data-mode="panneau"] .niveau-equipe { width: 19px; height: 22px; font-size: 12px; }
+[data-mode="panneau"] .attente { padding: 24px 12px; font-size: 15px; }
 
 /* =========================================================================
    LE PANNEAU SUR UN ECRAN PLUS LARGE
@@ -461,16 +788,17 @@ body[data-mode="panneau"] {
    ========================================================================= */
 
 @media (min-width: 340px) {
-  [data-mode="panneau"] .titre { font-size: clamp(14px, 4vw, 18px); }
-  [data-mode="panneau"] .bandeau h2 { font-size: clamp(11px, 3vw, 13px); }
-  [data-mode="panneau"] .niveau-equipe { font-size: clamp(11px, 3vw, 13px); }
-  [data-mode="panneau"] .identite .heros { font-size: clamp(12px, 3.6vw, 15px); }
+  [data-mode="panneau"] .titre { font-size: clamp(18px, 5.4vw, 24px); }
+  [data-mode="panneau"] .bandeau h2 { font-size: clamp(14px, 4vw, 18px); }
+  [data-mode="panneau"] .niveau-equipe { width: clamp(21px, 6vw, 28px); height: clamp(24px, 6.9vw, 32px); font-size: clamp(13px, 3.8vw, 16px); }
+  [data-mode="panneau"] .carte { font-size: clamp(13px, 3.8vw, 17px); }
+  [data-mode="panneau"] .identite .heros { font-size: clamp(13px, 3.8vw, 16px); }
   [data-mode="panneau"] .identite .tag { font-size: clamp(9px, 2.8vw, 12px); }
-  [data-mode="panneau"] .paliers span { font-size: clamp(10px, 2.8vw, 12px); }
-  [data-mode="panneau"] .ban { width: clamp(16px, 5vw, 24px); height: auto; }
+  [data-mode="panneau"] .paliers span { font-size: clamp(12px, 3.4vw, 15px); }
+  [data-mode="panneau"] .cadre-ban { width: clamp(17px, 5vw, 24px); height: clamp(20px, 5.9vw, 28px); }
   [data-mode="panneau"] .bans-libelle { font-size: clamp(9px, 2.6vw, 11px); }
   [data-mode="panneau"] .entete { padding: clamp(9px, 3vw, 14px) clamp(10px, 3vw, 16px); }
-  [data-mode="panneau"] .corps { padding: clamp(10px, 3vw, 14px); }
+  [data-mode="panneau"] { --marge: clamp(10px, 3vw, 14px); }
 }
 
 /* Assez large pour les deux equipes cote a cote : telephone couche, tablette.
@@ -478,7 +806,9 @@ body[data-mode="panneau"] {
 @media (min-width: 720px) {
   [data-mode="panneau"] {
     --nom: clamp(100px, 13vw, 158px);
-    --icone: min(34px, calc((50vw - 46px - var(--portrait) - var(--nom)) / 7));
+    /* Une demi-largeur : (100vw - 2 marges - 22 d'espace entre colonnes) / 2,
+       moins les 20 px fixes de la ligne, et 1 px de jeu pour les arrondis. */
+    --icone: min(34px, calc((50vw - var(--marge) - 32px - var(--portrait) - var(--nom)) / 7));
   }
 
   [data-mode="panneau"] .corps { flex-direction: row; gap: 22px; }
@@ -530,10 +860,10 @@ body[data-mode="panneau"] {
   width: 260px;
   max-width: calc(100vw - 16px);
   padding: 10px 12px;
-  background: rgba(8, 6, 24, 0.97);
-  border: 1px solid var(--or-filet);
-  border-radius: 6px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.7);
+  background: linear-gradient(180deg, rgba(25, 22, 66, 0.98), rgba(13, 10, 38, 0.98));
+  border: 1px solid var(--lavande-filet);
+  border-radius: 2px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), 0 0 14px rgba(226, 216, 255, 0.1);
   pointer-events: none; /* Elle ne doit jamais voler le survol à l'icône. */
   animation: infobulle-apparait 0.12s ease-out;
 }
@@ -556,7 +886,7 @@ body[data-mode="panneau"] {
   flex-shrink: 0;
   width: 34px;
   height: 40px;
-  border-radius: 4px;
+  clip-path: var(--hex);
   object-fit: cover;
 }
 
@@ -568,16 +898,20 @@ body[data-mode="panneau"] {
 }
 
 .infobulle-nom {
-  font-size: 14px;
+  font-family: var(--f-titre);
+  font-size: 17px;
   font-weight: 700;
   color: var(--or-vif);
-  line-height: 1.25;
+  line-height: 1.1;
 }
 
 .infobulle-palier {
-  font-size: 11px;
-  color: var(--sourd);
-  letter-spacing: 0.06em;
+  font-family: var(--f-titre);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--nav);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .infobulle-texte {
@@ -595,18 +929,19 @@ body[data-mode="panneau"] {
   word-break: break-all;
 }
 
-/* Le survol doit se voir, sinon on ne sait pas quelle case est décrite. */
-.talents .case { transition: filter 0.12s, transform 0.12s; }
-.talents .case:hover,
-.talents .case:focus-visible {
-  filter: brightness(1.35);
+/* Le survol doit se voir, sinon on ne sait pas quelle case est décrite : toute
+   l'alvéole s'allume, cadre compris. */
+.talents .alveole:hover,
+.talents .alveole:focus-within {
+  filter: brightness(1.3) drop-shadow(0 0 4px var(--lavande-lueur));
   transform: scale(1.12);
-  outline: none;
 }
+
+.talents .case:focus-visible { outline: none; }
 
 /* Dans 318 px, une infobulle de 260 px masque la moitié du tableau : on la
    resserre, quitte à ce qu'elle tienne sur une ligne de plus. */
 body[data-mode="panneau"] .infobulle { width: 238px; }
 
 [data-mode="panneau"] .infobulle-texte { font-size: 12px; line-height: 1.4; }
-[data-mode="panneau"] .infobulle-nom { font-size: 13px; }
+[data-mode="panneau"] .infobulle-nom { font-size: 15px; }

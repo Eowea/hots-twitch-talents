@@ -100,6 +100,11 @@ image paths still on the declared domain. Otherwise the extension uses the copy
 bundled in this version's files, the one submitted for review. Every value
 from the table is written into the page as plain text, never as HTML.
 
+Talent icons and hero portraits are loaded as 96 px WebP thumbnails from
+https://eowea.github.io/hots-twitch-talents/vignettes/, on the image domain
+already declared. If a thumbnail is missing, or the browser cannot read WebP,
+the full-size original from https://eowea.github.io/builds/ is used instead.
+
 VIEWER DATA
 
 None. The extension asks for no identity, sets no cookie, writes nothing to
@@ -119,8 +124,29 @@ CHANGELOG - version 0.0.2
 
 - Talent data is now read from the extension's GitHub Pages
   (eowea.github.io, already declared for images and now also for fetching),
-  with the bundled copy as fallback. See TALENT DATA SOURCE above. No other
-  change to the views, permissions or behaviour of version 0.0.1.
+  with the bundled copy as fallback. See TALENT DATA SOURCE above. The views
+  and permissions are those of version 0.0.1.
+- Lighter images: icons and portraits are now served as 96 px WebP
+  thumbnails instead of the 128 to 212 px originals, which display at 24 to
+  38 px. A full match drops from 2.5 MB to 0.24 MB of images per viewer.
+  Same domain as before; the original is used as a fallback.
+- Fewer redraws: the reader repeats the game state every 10 seconds for
+  viewers who join mid-game. The panel now ignores a message identical to the
+  previous one instead of rebuilding all 80 images, and a tooltip open on
+  mobile stays attached to its talent when the table does change.
+- Visual redesign in the style of the game's own draft screen, no new
+  feature: hexagonal frames around talents (gold at tiers 10 and 20) and hero
+  portraits (silver for allies, red for enemies), name plates with a team
+  colored bar, team levels in hexagons, and the map name in the header. Tier
+  numbers now line up with the talent columns to the pixel at every width.
+- The video overlay no longer covers the whole video: once opened, the table
+  sits in a column on the right edge, both teams stacked, and takes at most
+  42% of the player width. On a small player it shows one team at a time,
+  with a button to switch, as before. The button that opens it is
+  redrawn to match.
+- The Rajdhani font is now bundled in the extension files (31 KB, latin
+  only), as the content policy requires for fonts. It is under the SIL Open
+  Font License, included as OFL-rajdhani.txt. No external font is loaded.
 - Xal'atath, released on September 28: two talents had their tiers swapped
   in our data (Void Adept is tier 1, Toxic Mark tier 7), and two talents are
   written by the game under internal names unrelated to the names it

@@ -30,4 +30,10 @@ window.REGLAGES = {
      dans l'archive prend le relais si celle-ci manque ou ne convient pas.
      Ce domaine doit figurer dans la liste blanche des requêtes, comme l'EBS. */
   donnees: 'https://eowea.github.io/hots-twitch-talents/extension/',
+
+  /* Les vignettes des icônes et des portraits : 96 px en WebP, dix fois plus
+     légères que les originaux de BUILDS, qui font 128 px et plus pour un
+     affichage entre 24 et 38. Fabriquées par outils/generer-vignettes.py.
+     Même domaine que les images, déjà déclaré. L'original reste en secours. */
+  vignettes: 'https://eowea.github.io/hots-twitch-talents/vignettes/',
 };
