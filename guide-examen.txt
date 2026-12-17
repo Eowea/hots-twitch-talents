@@ -10,10 +10,10 @@ and I cannot stay live continuously while the review is pending.
 
 My availability, in Pacific Time as requested:
 
-  Every day, 10:00 AM - 3:00 PM Pacific Time.
+  Friday, Saturday and Sunday, 5:00 AM - 8:00 AM Pacific Time
+  (2:00 PM - 5:00 PM in France, my scheduled Heroes of the Storm streams).
 
-I am in France, so these hours are my evening and I can be flexible around
-them. If none of these windows work, or if you find the channel offline when
+I am in France and can be flexible around these windows. If none of these windows work, or if you find the channel offline when
 you pass, please email eowea.contact@gmail.com and I will go live at whatever
 time suits your team. I can also provide a recorded walkthrough on request.
 
@@ -68,10 +68,11 @@ anything and modifies no game file. It gives no in-game advantage: every
 talent it publishes is already on the broadcaster's screen, and therefore
 already on the stream.
 
-It sends only what the panel shows: map, elapsed time, the ten heroes, their
-levels, their talents, the bans, and the players' Battle.net display names
-with the discriminator stripped (Bnet#123456 becomes Bnet) - the same names
-the game itself prints on the broadcaster's screen.
+It sends only what the panel shows: map, the ten heroes, their levels, their
+talents, the bans, the players' Battle.net display names with the
+discriminator stripped (Bnet#123456 becomes Bnet) - the same names the game
+itself prints on the broadcaster's screen - and the broadcaster's own session
+record (three numbers: wins, losses, current win streak).
 
 Full source code, reader included:
 https://github.com/Eowea/hots-twitch-talents
